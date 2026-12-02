@@ -28,6 +28,7 @@ func TestLegislativeStatusLifecycle(t *testing.T) {
 
 	enactedStatuses := []LegislativeStatus{
 		LegislativeStatusPromulgated,
+		LegislativeStatusPartiallyEffective,
 		LegislativeStatusEffective,
 	}
 	for _, s := range enactedStatuses {
@@ -68,7 +69,7 @@ func TestNationalImplementationLegallyEffectiveAt(t *testing.T) {
 		Jurisdiction: "DE",
 		Instrument:   "Test law",
 		LegalBasis:   "Regulation (EU) 2024/2847",
-		Status:       LegislativeStatusEffective,
+		Status:       LegislativeStatusPartiallyEffective,
 		PublishedAt:  &published,
 		EffectiveDates: []NationalEffectiveDate{
 			{Scope: "part-a", Date: time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)},
@@ -113,7 +114,7 @@ func TestDefaultRegistryIncludesGermanCRANationalImplementation(t *testing.T) {
 	require.True(t, ok, "DE CRA national implementation record should be present")
 
 	assert.Equal(t, "DE", n.Jurisdiction)
-	assert.Equal(t, LegislativeStatusEffective, n.Status)
+	assert.Equal(t, LegislativeStatusPartiallyEffective, n.Status)
 	assert.False(t, n.IsDraft())
 	assert.True(t, n.IsEnacted())
 	assert.Equal(t, "Regulation (EU) 2024/2847 (Cyber Resilience Act) — national implementation measure", n.LegalBasis)

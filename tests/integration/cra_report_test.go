@@ -97,6 +97,11 @@ func craTestEnsureSchema(t *testing.T, db *gorm.DB) {
 		require.NoError(t, err)
 		require.NoError(t, db.Exec(string(body)).Error)
 	}
+	if !db.Migrator().HasTable("compliance.cra_disseminations") {
+		body, err := os.ReadFile(filepath.Join("..", "..", "migrations", "000054_cra_disseminations.up.sql"))
+		require.NoError(t, err, "000054_cra_disseminations.up.sql must be readable")
+		require.NoError(t, db.Exec(string(body)).Error, "applying 000054_cra_disseminations.up.sql")
+	}
 }
 
 func craTestOrg(t *testing.T, db *gorm.DB) uuid.UUID {
@@ -579,4 +584,77 @@ func TestCRASweeperNeverCreatesASubmission(t *testing.T) {
 	require.NoError(t, db.Model(&models.CRASubmission{}).
 		Where("report_id = ?", reportID).Count(&n).Error)
 	assert.Zero(t, n)
+}
+
+func TestCRARepository_DisseminationEvidencePersistsSeparately(t *testing.T) {
+	db := craTestDB(t)
+	orgID := craTestOrg(t, db)
+	repo := repository.NewCRARepository(db)
+	ctx := context.Background()
+
+	report := newCRAReport(orgID)
+	require.NoError(t, repo.Create(ctx, report))
+
+	now := craNow.Add(2 * time.Hour)
+	sub, err := repo.RecordSubmission(ctx, report, cra.Submission{
+		Stage:         cra.StageEarlyWarning,
+		SubmittedAt:   now,
+		CaseReference: "SRP-2026-001",
+		SubmittedBy:   "user:sec@example.eu",
+		Via:           "human_srp",
+	}, "user:sec@example.eu", now)
+	require.NoError(t, err)
+	_ = sub
+
+	decided := now.Add(5 * time.Minute)
+	d1, err := repo.RecordDissemination(ctx, orgID, report.ID, cra.Dissemination{
+		Target:          cra.DisseminationTargetCoordinatingCSIRT,
+		TargetID:        "DE-CSIRT",
+		Decision:        cra.DisseminationDecisionShared,
+		DecidedAt:       &decided,
+		Actor:           "user:sec@example.eu",
+		SubmissionStage: cra.StageEarlyWarning,
+	})
+	require.NoError(t, err)
+	require.NotNil(t, d1)
+
+	_, err = repo.RecordDissemination(ctx, orgID, report.ID, cra.Dissemination{
+		Target:          cra.DisseminationTargetENISA,
+		Decision:        cra.DisseminationDecisionShared,
+		DecidedAt:       &decided,
+		Actor:           "user:sec@example.eu",
+		SubmissionStage: cra.StageEarlyWarning,
+	})
+	require.NoError(t, err)
+
+	_, err = repo.RecordDissemination(ctx, orgID, report.ID, cra.Dissemination{
+		Target:          cra.DisseminationTargetConcernedCSIRT,
+		TargetID:        "NL-CSIRT",
+		Country:         "NL",
+		Decision:        cra.DisseminationDecisionDelayed,
+		DecidedAt:       &decided,
+		Actor:           "user:sec@example.eu",
+		Reason:          "Awaiting national handling confirmation",
+		Evidence:        []string{"ticket:INC-42"},
+		SubmissionStage: cra.StageEarlyWarning,
+	})
+	require.NoError(t, err)
+
+	got, err := repo.GetByID(ctx, orgID, report.ID)
+	require.NoError(t, err)
+	require.Len(t, got.Submissions, 1, "original submission remains recorded")
+	require.Len(t, got.Disseminations, 3, "dissemination evidence is stored separately")
+	assert.Equal(t, "enisa", got.Disseminations[1].Target)
+	assert.Equal(t, "delayed", got.Disseminations[2].Decision)
+	assert.Equal(t, "Awaiting national handling confirmation", got.Disseminations[2].Reason)
+
+	domain, err := repository.ToDomain(got)
+	require.NoError(t, err)
+	require.Len(t, domain.Disseminations, 3)
+	assert.Equal(t, cra.DisseminationTargetENISA, domain.Disseminations[1].Target)
+	assert.Equal(t, cra.DisseminationDecisionDelayed, domain.Disseminations[2].Decision)
+
+	// Append-only evidence: updates and deletes must be rejected.
+	err = db.Exec("UPDATE compliance.cra_disseminations SET reason = 'changed' WHERE id = ?", d1.ID).Error
+	require.Error(t, err, "dissemination evidence must be append-only")
 }

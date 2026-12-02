@@ -417,6 +417,11 @@ func BuildDefaultRegistry(retrievedAt time.Time) (*Registry, *SchemaRegistry, er
 	// believed: SourceHash here is the SHA-256 of ENISA_SRP_GLOSSARY_v1.6.md as
 	// embedded in this package, so anyone who has the binary can recompute it.
 	srpGlossaryV16 := SRPGlossaryV16Source()
+	// v1.7 is the latest retained glossary transcription. Like v1.6, its hash is
+	// computed from retained bytes (the published HTML page artifact) rather than
+	// from a label. The v1.7 page artifact is also registered separately as
+	// evidence; this source pins the schema transcription.
+	srpGlossaryV17 := SRPGlossaryV17Source()
 
 	for _, s := range []Source{
 		craSource,
@@ -427,6 +432,7 @@ func BuildDefaultRegistry(retrievedAt time.Time) (*Registry, *SchemaRegistry, er
 		srpARManual,
 		srpGlossaryV17Page,
 		srpGlossaryV16,
+		srpGlossaryV17,
 	} {
 		if err := r.AddSource(s); err != nil {
 			return nil, nil, err
@@ -444,6 +450,7 @@ func BuildDefaultRegistry(retrievedAt time.Time) (*Registry, *SchemaRegistry, er
 			commissionGuidance.Key(),
 			srpGlossary.Key(),
 			srpGlossaryV16.Key(),
+			srpGlossaryV17.Key(),
 			srpFAQ20261015.Key(),
 			srpFAQ20261117.Key(),
 			srpARManual.Key(),
@@ -484,27 +491,33 @@ func BuildDefaultRegistry(retrievedAt time.Time) (*Registry, *SchemaRegistry, er
 		return nil, nil, err
 	}
 
-	// V3 is the schema new work must use, and it is a transcription rather than a
-	// relabel: every field carries the identifier the v1.6 glossary assigns it and
-	// the per-stage requirement v1.6 states. V2 only ever corrected two
-	// identifiers, so a package built under it is conformant for v19 and v20 and
-	// for nothing else.
+	// V3 is the v1.6 transcription. It remains registered for historical
+	// explainability; V4 supersedes it as the current schema.
 	//
 	// Its PublishedAt must be strictly later than V2's, for the same reason V2's had
 	// to be later than V1's: SchemaAt resolves "the schema current at instant T" by
 	// publication date, and equal dates make that lookup depend on map iteration
 	// order. schemaPublishedAt enforces the ordering rather than leaving it to
 	// whichever date the caller happens to pass.
-	v3, err := BuildSRPGlossaryV16Schema(
-		srpGlossaryV16.Key(),
-		schemaPublishedAt(srpGlossaryV16.PublicationDate, retrievedAt, v2Published),
+	v3Published := schemaPublishedAt(srpGlossaryV16.PublicationDate, retrievedAt, v2Published)
+	v3, err := BuildSRPGlossaryV16Schema(srpGlossaryV16.Key(), v3Published)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	// V4 is the v1.7 transcription, the glossary in force at the time it was
+	// retained. It keeps v1.6 available for historical explainability while making
+	// v1.7 the current schema for new work.
+	v4, err := BuildSRPGlossaryV17Schema(
+		srpGlossaryV17.Key(),
+		schemaPublishedAt(srpGlossaryV17.PublicationDate, retrievedAt, v3Published),
 	)
 	if err != nil {
 		return nil, nil, err
 	}
 
 	sr := NewSchemaRegistry()
-	for _, s := range []*ReportingSchema{v1, v2, v3} {
+	for _, s := range []*ReportingSchema{v1, v2, v3, v4} {
 		if err := sr.Register(s); err != nil {
 			return nil, nil, err
 		}

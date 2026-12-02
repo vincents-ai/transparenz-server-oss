@@ -413,6 +413,43 @@ func (r *CRARepository) RecordSubmissionTriage(ctx context.Context, orgID, repor
 	})
 }
 
+// RecordDissemination appends dissemination evidence to a report.
+//
+// Dissemination is separate from the original submission: it records downstream
+// sharing/availability (ENISA, concerned CSIRTs) and any exceptional
+// dissemination decisions. Rows are append-only evidence.
+func (r *CRARepository) RecordDissemination(ctx context.Context, orgID, reportID uuid.UUID, d cra.Dissemination) (*models.CRADissemination, error) {
+	if err := d.Validate(); err != nil {
+		return nil, err
+	}
+	// Confirm report exists and belongs to org.
+	var report models.CRAReport
+	if err := r.db.WithContext(ctx).Select("id").Where("id = ? AND org_id = ?", reportID, orgID).First(&report).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	row := &models.CRADissemination{
+		OrgID:           orgID,
+		ReportID:        reportID,
+		Target:          string(d.Target),
+		TargetID:        d.TargetID,
+		Country:         d.Country,
+		Decision:        string(d.Decision),
+		DecidedAt:       d.DecidedAt,
+		Actor:           d.Actor,
+		Reason:          d.Reason,
+		Evidence:        nonNilArray(pq.StringArray(d.Evidence)),
+		SubmissionStage: string(d.SubmissionStage),
+		CreatedAt:       time.Now(),
+	}
+	if err := r.db.WithContext(ctx).Create(row).Error; err != nil {
+		return nil, err
+	}
+	return row, nil
+}
+
 // SetFilingFacts records the manufacturer, affected product version and Member
 // States of availability on the report.
 //
@@ -598,6 +635,7 @@ func (r *CRARepository) GetByID(ctx context.Context, orgID, reportID uuid.UUID) 
 	err := r.db.WithContext(ctx).
 		Preload("Events", func(db *gorm.DB) *gorm.DB { return db.Order("occurred_at") }).
 		Preload("Submissions").
+		Preload("Disseminations", func(db *gorm.DB) *gorm.DB { return db.Order("created_at") }).
 		Preload("AwarenessAudits", func(db *gorm.DB) *gorm.DB { return db.Order("changed_at") }).
 		Preload("CoordinatorHistory", func(db *gorm.DB) *gorm.DB { return db.Order("selected_at") }).
 		Where("id = ? AND org_id = ?", reportID, orgID).
@@ -743,6 +781,19 @@ func ToDomain(row *models.CRAReport) (cra.Report, error) {
 			AcknowledgedBy: s.AcknowledgedBy,
 			TriagedAt:      s.TriagedAt,
 			TriagedBy:      s.TriagedBy,
+		})
+	}
+	for _, d := range row.Disseminations {
+		r.Disseminations = append(r.Disseminations, cra.Dissemination{
+			Target:          cra.DisseminationTarget(d.Target),
+			TargetID:        d.TargetID,
+			Country:         d.Country,
+			Decision:        cra.DisseminationDecision(d.Decision),
+			DecidedAt:       d.DecidedAt,
+			Actor:           d.Actor,
+			Reason:          d.Reason,
+			Evidence:        []string(d.Evidence),
+			SubmissionStage: cra.Stage(d.SubmissionStage),
 		})
 	}
 	for _, e := range row.Events {

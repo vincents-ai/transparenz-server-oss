@@ -102,38 +102,52 @@ func (d ExternalDependency) Validate() error {
 // Transparenz regulatory workflows. Records are snapshots and must be refreshed
 // against primary sources before operational or legal decisions.
 func DefaultExternalDependencies() []ExternalDependency {
-	asOf := time.Date(2026, 11, 6, 0, 0, 0, 0, time.UTC)
+	asOf := time.Date(2026, 11, 19, 0, 0, 0, 0, time.UTC)
 	return []ExternalDependency{
 		{
 			ID:    "CRA-CONFORMITY-ASSESSMENT-BODY-AVAILABILITY",
 			Kind:  DependencyConformityAssessment,
 			Title: "CRA notified-body / conformity-assessment availability (DAkkS/NANDO)",
-			Summary: "As of 2026-11-06, Bundestag disclosure reported 9 CRA conformity-assessment-body applications pending with DAkkS; " +
-				"no CRA notified bodies were listed in NANDO anywhere in the EU; and the German government could not predict completion by the " +
-				"11 December 2026 CRA Art. 35(2) target. This is a tracked external dependency for CRA conformity-assessment planning, not a legal determination.",
+			Summary: "As of Bundestag Drucksache 21/9292 (19 November 2026), the German Federal Government reported: " +
+				"no CRA conformity assessment bodies were published in NANDO for any EU member state (Stand 6 November 2026); " +
+				"nine CRA accreditation applications were pending at DAkkS, with completion aimed for by 11 December 2026 but not guaranteed; " +
+				"and it was not foreseeable whether BSI could notify CRA conformity assessment bodies by the 11 December 2026 Art. 35(2) target. " +
+				"DAkkS opened the CRA accreditation process on 28 July 2026. This is a tracked external dependency for CRA conformity-assessment planning, not a legal determination.",
 			Status:            DependencyStatusUnavailable,
 			AsOf:              asOf,
 			NeedsVerification: true,
-			VerificationNote: "Refresh against primary sources before use: NANDO CRA notified-body listings, DAkkS accreditation/notification status, and current Bundestag/government disclosures. " +
+			VerificationNote: "Refresh against primary sources before use: NANDO CRA notified-body listings (Regulation (EU) 2024/2847), DAkkS accreditation/notification status, and current BSI/Bundestag disclosures. " +
+				"Direct NANDO machine-readable verification was attempted on 2026-12-02 but the SPA/API returned HTML shells in this environment; verify NANDO directly in a browser or via an official export. " +
 				"Do not treat this snapshot as current status after the as_of date.",
 			Impact: "Manufacturers needing third-party CRA conformity assessment may be unable to complete notified-body assessment on planned timelines. " +
 				"Transparenz should surface this as a separate conformity-assessment dependency/risk in planning and evidence packages, distinct from Article 14 reporting workflows.",
 			Citations: []ExternalDependencyCitation{
 				{
-					Title:     "Bundestag disclosure on CRA conformity-assessment-body applications (as reported in Transparenz task brief)",
-					Publisher: "Deutscher Bundestag / German Federal Government",
-					Note: "Brief states: 9 CRA conformity-assessment-body applications pending with DAkkS; no CRA notified bodies listed in NANDO anywhere in EU as of 6 Nov 2026; " +
-						"government could not predict completion by 11 Dec 2026 Art. 35(2) target. Primary document URL/identifier not captured in this snapshot; verify against official Bundestag record.",
+					Title:       "Antwort der Bundesregierung auf die Kleine Anfrage ..., Umsetzung des \"Cyber Resilience Act\" (Drucksache 21/9292)",
+					URL:         "https://dserver.bundestag.de/btd/21/092/2109292.pdf",
+					Publisher:   "Deutscher Bundestag / Bundesregierung",
+					PublishedAt: time.Date(2026, 11, 19, 0, 0, 0, 0, time.UTC),
+					Note: "Primary source. Q21 states no CRA conformity assessment bodies published in NANDO for any EU member state (Stand 6 November 2026). " +
+						"Q12 states nine DAkkS CRA accreditation applications pending; completion by 11 December 2026 aimed for. " +
+						"Q22 states it is not foreseeable whether BSI can notify CABs by 11 December 2026. Retrieved 2026-12-02.",
+				},
+				{
+					Title:       "DAkkS starts accreditation process under the Cyber Resilience Act",
+					URL:         "https://www.dakks.de/en/pressrelease/dakks-starts-accreditation-process-under-the-cyber-resilience-act.html",
+					Publisher:   "Deutsche Akkreditierungsstelle (DAkkS)",
+					PublishedAt: time.Date(2026, 7, 28, 0, 0, 0, 0, time.UTC),
+					Note:        "Primary source. DAkkS opened CRA accreditation applications (Module B DIN EN ISO/IEC 17065, Module H DIN EN ISO/IEC 17021-1) in consultation with BSI. Retrieved 2026-12-02.",
+				},
+				{
+					Title:     "BSI - Notification CRA",
+					URL:       "https://www.bsi.bund.de/EN/Themen/Unternehmen-und-Organisationen/Informationen-und-Empfehlungen/Cyber_Resilience_Act/Notifizierung-CRA/notifizierung-cra_node.html",
+					Publisher: "Bundesamt für Sicherheit in der Informationstechnik (BSI)",
+					Note:      "Primary source. BSI describes CRA notification procedure and role as German notifying authority; no notified-body count listed. Retrieved 2026-12-02.",
 				},
 				{
 					Title: "NANDO (New Approach Notified and Designated Organisations) information system",
 					URL:   "https://webgate.ec.europa.eu/single-market-compliance-space/#/notified-bodies",
-					Note:  "Primary register for notified bodies. Verify CRA-specific listings at refresh time.",
-				},
-				{
-					Title: "DAkkS - Deutsche Akkreditierungsstelle",
-					URL:   "https://www.dakks.de/en/home.html",
-					Note:  "Primary accreditation body for German conformity assessment bodies; verify CRA notification/accreditation status.",
+					Note:  "Primary register for notified bodies. Direct machine-readable verification attempted 2026-12-02 returned SPA HTML shell; verify CRA Regulation (EU) 2024/2847 listings directly at refresh time.",
 				},
 			},
 		},

@@ -40,8 +40,15 @@ const (
 	// published as law, but some or all provisions may not yet be effective.
 	LegislativeStatusPromulgated LegislativeStatus = "PROMULGATED"
 
+	// LegislativeStatusPartiallyEffective means the instrument is promulgated law
+	// and at least some provisions are in force, while other provisions remain
+	// pending under staggered commencement. Check EffectiveDates for scope-specific
+	// dates; LegallyEffectiveAt reports whether any scoped provision is in force.
+	LegislativeStatusPartiallyEffective LegislativeStatus = "PARTIALLY_EFFECTIVE"
+
 	// LegislativeStatusEffective means the instrument is in force. For staggered
-	// commencement, check EffectiveDates for provision-specific dates.
+	// commencement where some provisions remain future, prefer
+	// PARTIALLY_EFFECTIVE; EFFECTIVE indicates the covered provisions are in force.
 	LegislativeStatusEffective LegislativeStatus = "EFFECTIVE"
 )
 
@@ -52,6 +59,7 @@ func (s LegislativeStatus) Valid() bool {
 		LegislativeStatusAssembleeAdopted,
 		LegislativeStatusFinalLegislativeApproval,
 		LegislativeStatusPromulgated,
+		LegislativeStatusPartiallyEffective,
 		LegislativeStatusEffective:
 		return true
 	default:
@@ -73,10 +81,10 @@ func (s LegislativeStatus) IsDraft() bool {
 }
 
 // IsEnacted reports whether the instrument has completed promulgation/publication
-// as law. An enacted instrument may still have future effective dates.
+// as law. An enacted instrument may still have future or staggered effective dates.
 func (s LegislativeStatus) IsEnacted() bool {
 	switch s {
-	case LegislativeStatusPromulgated, LegislativeStatusEffective:
+	case LegislativeStatusPromulgated, LegislativeStatusPartiallyEffective, LegislativeStatusEffective:
 		return true
 	default:
 		return false
@@ -194,21 +202,17 @@ func (n NationalImplementation) IsEnacted() bool {
 	return n.Status.IsEnacted()
 }
 
-// LegallyEffectiveAt reports whether the record is legally effective at the given
-// time. Draft/non-enacted records are never legally effective. For effective
-// records, if EffectiveDates are present, at least one effective date must be <= at.
+// LegallyEffectiveAt reports whether any provision of the record is legally
+// effective at the given time. Draft/non-enacted records are never legally
+// effective. For enacted records with EffectiveDates, at least one effective
+// date must be <= at. EFFECTIVE with no scoped dates is treated as in force;
+// PROMULGATED or PARTIALLY_EFFECTIVE without scoped dates is not treated as
+// legally effective because commencement cannot be established.
 func (n NationalImplementation) LegallyEffectiveAt(at time.Time) bool {
 	if !n.Status.IsEnacted() {
 		return false
 	}
-	if n.Status != LegislativeStatusEffective {
-		// Promulgated but not marked effective: only effective if a dated scope has commenced.
-		if len(n.EffectiveDates) == 0 {
-			return false
-		}
-	}
 	if len(n.EffectiveDates) == 0 {
-		// Effective with no dates is treated as effective only when status is EFFECTIVE.
 		return n.Status == LegislativeStatusEffective
 	}
 	for _, d := range n.EffectiveDates {

@@ -62,7 +62,7 @@ func DefaultNationalImplementations() []NationalImplementation {
 					Description: "Remaining provisions of the CRA implementation law take effect on 11 December 2027.",
 				},
 			},
-			Status:        LegislativeStatusEffective,
+			Status:        LegislativeStatusPartiallyEffective,
 			PublishedAt:   &dePublished,
 			PromulgatedAt: &deAusfertigung,
 			Sources: []NationalImplementationSource{

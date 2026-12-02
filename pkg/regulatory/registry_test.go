@@ -124,22 +124,22 @@ func TestCurrentSourceIsTheNewestEffectiveNotTheNewestPublished(t *testing.T) {
 
 func TestVersionHistoryRemainsQueryable(t *testing.T) {
 	r, _ := corpus(t)
-	// Two glossary versions ship: 1.3, which the V1 and V2 schemas were
-	// transcribed from, and 1.6, which the current schema cites. Both remain — a
-	// report validated against 1.3 stays explainable after 1.6 exists.
+	// Three glossary versions ship: 1.3 (V1/V2 schemas), 1.6 (V3), and 1.7 (V4
+	// current). All remain — a report validated against 1.3 stays explainable
+	// after 1.7 exists.
 	versions := r.SourceVersions(AuthorityENISAOperationalGuidance, DocSRPGlossary)
-	require.Len(t, versions, 2)
-	assert.Equal(t, []string{"1.3", "1.6"}, []string{versions[0].Version, versions[1].Version})
+	require.Len(t, versions, 3)
+	assert.Equal(t, []string{"1.3", "1.6", "1.7"}, []string{versions[0].Version, versions[1].Version, versions[2].Version})
 
-	// Adding a further version keeps all three rather than replacing any.
+	// Adding a further version keeps all four rather than replacing any.
 	future := Source{
-		Authority: AuthorityENISAOperationalGuidance, Document: DocSRPGlossary, Version: "1.7",
+		Authority: AuthorityENISAOperationalGuidance, Document: DocSRPGlossary, Version: "1.8",
 		PublicationDate: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
 		RetrievedAt:     retrieved, EffectiveFrom: time.Date(2027, 1, 11, 0, 0, 0, 0, time.UTC),
-		SourceHash: ComputeSourceHash([]byte("v1.7")), Supersedes: "1.6",
+		SourceHash: ComputeSourceHash([]byte("v1.8")), Supersedes: "1.7",
 	}
 	require.NoError(t, r.AddSource(future))
-	assert.Len(t, r.SourceVersions(AuthorityENISAOperationalGuidance, DocSRPGlossary), 3)
+	assert.Len(t, r.SourceVersions(AuthorityENISAOperationalGuidance, DocSRPGlossary), 4)
 }
 
 // --- authority: law is not guidance ---------------------------------------
@@ -169,10 +169,11 @@ func TestArticle14ObligationIsAnchoredInTheRegulationNotInEnisaGuidance(t *testi
 	assert.Equal(t, InstrumentCRA, o.Instrument)
 	assert.Equal(t, "Article 14", o.Article)
 
-	// ENISA's glossary, FAQ snapshots, AR manual, glossary page artifacts and the
-	// Commission's guidance inform the implementation but are not the legal basis.
-	// Historical retained artifacts remain cited so older evidence stays explainable.
-	require.Len(t, o.Guidance, 7)
+	// ENISA's glossary transcriptions (1.3, 1.6, 1.7), FAQ snapshots, AR manual,
+	// glossary page artifacts and the Commission's guidance inform the
+	// implementation but are not the legal basis. Historical retained artifacts
+	// remain cited so older evidence stays explainable.
+	require.Len(t, o.Guidance, 8)
 	for _, g := range o.Guidance {
 		src, ok := r.SourceByKey(g)
 		require.True(t, ok)
@@ -239,15 +240,13 @@ func TestCurrentSchemaIsTheGlossaryTranscriptionInForce(t *testing.T) {
 
 	s, err := sr.Current(RegimeCRAArticle14)
 	require.NoError(t, err)
-	assert.Equal(t, SchemaIDSRPGlossaryV16, s.ID,
+	assert.Equal(t, SchemaIDSRPGlossaryV17, s.ID,
 		"new work must validate against the glossary in force, not against an earlier corrected one")
-	assert.Contains(t, s.SourceKey, "|1.6",
+	assert.Contains(t, s.SourceKey, "|1.7",
 		"the current schema must cite the source version it was transcribed from")
 
 	// The earlier versions must still be registered and retrievable, unchanged,
 	// so packages and reports already generated under them stay interpretable.
-	// This is the acceptance criterion that a schema migration must never
-	// reinterpret historical data.
 	v1, ok := sr.Schema(SchemaIDSRPGlossaryV1)
 	require.True(t, ok, "V1 must remain registered for historical reports")
 	v1Closure, ok := v1.Field(FieldClosure)
@@ -261,20 +260,22 @@ func TestCurrentSchemaIsTheGlossaryTranscriptionInForce(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, "v19", v2CVE.IdentifierPosition, "under V2, v19 is the CVE identifier")
 
-	// Under v1.6, v19 is the CVE identifier as published, and the concepts that
-	// never had a glossary position are gone rather than renumbered. A record's
-	// own schema id decides which meaning applies, which is why nothing above is
-	// repointed in place.
-	v16CVE, ok := s.Field(FieldV16CVEID)
+	v16, ok := sr.Schema(SchemaIDSRPGlossaryV16)
+	require.True(t, ok, "V1.6 must remain registered for historical explainability")
+	v16CVE, ok := v16.Field(FieldV16CVEID)
 	require.True(t, ok)
 	assert.True(t, v16CVE.IdentifierSourced)
 	assert.Equal(t, RequirementOptional, v16CVE.RequirementAt(StageEarlyWarning, EventClassAEV),
+		"v1.6 keeps the CVE identifier optional at early warning")
+
+	// Under v1.7, v19 remains the CVE identifier as published, and concepts that
+	// never had a glossary position remain absent. A record's own schema id decides
+	// which meaning applies.
+	v17CVE, ok := s.Field(FieldV17CVEID)
+	require.True(t, ok)
+	assert.True(t, v17CVE.IdentifierSourced)
+	assert.Equal(t, RequirementOptional, v17CVE.RequirementAt(StageEarlyWarning, EventClassAEV),
 		"the published glossary has the CVE identifier optional at early warning")
-	// The three fields that never had a glossary position are gone from the v1.6
-	// schema. Checked by NAME rather than by the old constants' values, because
-	// those values now collide with real published positions — FieldClosure is
-	// "v19", which v1.6 uses for the CVE identifier. A value-based check here
-	// would test nothing.
 	phantomNames := map[string]bool{
 		"Evidence of active exploitation":  true,
 		"Remediation and recovery outcome": true,
@@ -282,10 +283,10 @@ func TestCurrentSchemaIsTheGlossaryTranscriptionInForce(t *testing.T) {
 	}
 	for _, f := range s.Fields() {
 		assert.False(t, phantomNames[f.Name],
-			"field %q (%s) has no position in any published glossary and must not appear in the v1.6 schema", f.Name, f.ID)
+			"field %q (%s) has no position in any published glossary and must not appear in the v1.7 schema", f.Name, f.ID)
 	}
-	require.Equal(t, len(srp16Matrix), len(s.Fields()),
-		"the schema must contain exactly the %d fields the matrix lists", len(srp16Matrix))
+	require.Equal(t, len(srp17Matrix), len(s.Fields()),
+		"the schema must contain exactly the %d fields the matrix lists", len(srp17Matrix))
 }
 
 // The six ENISA conformance fixtures the brief calls for: every combination of
@@ -559,9 +560,9 @@ func TestSchemasAreImmutableAndVersionHistoryIsRetained(t *testing.T) {
 	// date must be later than every registered version, otherwise the assertion
 	// below would be about the registry's existing contents rather than about
 	// the one it just added.
-	future, err := BuildSRPGlossarySchema(s.SourceKey, time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC))
+	future, err := BuildSRPGlossarySchema(s.SourceKey, time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC))
 	require.NoError(t, err)
-	future.ID = "ENISA-SRP-1.7"
+	future.ID = "ENISA-SRP-1.8"
 	require.NoError(t, sr.Register(future))
 
 	old, err := sr.SchemaAt(RegimeCRAArticle14, time.Date(2026, 9, 26, 0, 0, 0, 0, time.UTC))
@@ -573,9 +574,14 @@ func TestSchemasAreImmutableAndVersionHistoryIsRetained(t *testing.T) {
 	assert.Equal(t, SchemaIDSRPGlossaryV16, mid.ID,
 		"between the v1.6 publication and the next version, v1.6 is what was in force")
 
+	v17Era, err := sr.SchemaAt(RegimeCRAArticle14, time.Date(2026, 11, 28, 0, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+	assert.Equal(t, SchemaIDSRPGlossaryV17, v17Era.ID,
+		"between v1.7 publication and the next version, v1.7 is what was in force")
+
 	current, err := sr.SchemaAt(RegimeCRAArticle14, time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC))
 	require.NoError(t, err)
-	assert.Equal(t, "ENISA-SRP-1.7", current.ID)
+	assert.Equal(t, "ENISA-SRP-1.8", current.ID)
 }
 
 func TestAFieldDeclaringARequirementForAnInapplicableClassIsRejected(t *testing.T) {

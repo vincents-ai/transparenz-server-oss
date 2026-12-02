@@ -122,6 +122,7 @@ type CRAReport struct {
 
 	Events             []CRAReportEvent          `gorm:"foreignKey:ReportID" json:"events,omitempty"`
 	Submissions        []CRASubmission           `gorm:"foreignKey:ReportID" json:"submissions,omitempty"`
+	Disseminations     []CRADissemination        `gorm:"foreignKey:ReportID" json:"disseminations,omitempty"`
 	AwarenessAudits    []CRAAwarenessAudit       `gorm:"foreignKey:ReportID" json:"awareness_audits,omitempty"`
 	CoordinatorHistory []CRACoordinatorSelection `gorm:"foreignKey:ReportID" json:"coordinator_history,omitempty"`
 }
@@ -233,3 +234,28 @@ type CRACoordinatorSelection struct {
 }
 
 func (CRACoordinatorSelection) TableName() string { return "compliance.cra_coordinator_selections" }
+
+// CRADissemination records downstream dissemination/sharing evidence for a CRA
+// report stage. It is kept separate from CRASubmission: submission is the
+// manufacturer's filing to the coordinating CSIRT via SRP, while dissemination
+// captures ENISA availability, sharing with other concerned CSIRTs, and any
+// exceptional dissemination decisions. Rows are append-only evidence.
+type CRADissemination struct {
+	ID       uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	OrgID    uuid.UUID `gorm:"type:uuid;not null;index:idx_cra_disseminations_org" json:"org_id"`
+	ReportID uuid.UUID `gorm:"type:uuid;not null;index:idx_cra_disseminations_report" json:"report_id"`
+
+	Target          string         `gorm:"type:text;not null" json:"target"`
+	TargetID        string         `gorm:"not null;default:''" json:"target_id,omitempty"`
+	Country         string         `gorm:"not null;default:''" json:"country,omitempty"`
+	Decision        string         `gorm:"type:text;not null" json:"decision"`
+	DecidedAt       *time.Time     `json:"decided_at,omitempty"`
+	Actor           string         `gorm:"not null;default:''" json:"actor,omitempty"`
+	Reason          string         `gorm:"not null;default:''" json:"reason,omitempty"`
+	Evidence        pq.StringArray `gorm:"type:text[];not null;default:'{}'" json:"evidence,omitempty"`
+	SubmissionStage string         `gorm:"type:text;not null;default:''" json:"submission_stage,omitempty"`
+
+	CreatedAt time.Time `json:"created_at"`
+}
+
+func (CRADissemination) TableName() string { return "compliance.cra_disseminations" }

@@ -6,7 +6,11 @@
 
 package cra
 
-import "time"
+import (
+	"errors"
+	"fmt"
+	"time"
+)
 
 // DisseminationTarget identifies who received or was intended to receive a
 // dissemination of a report notification.
@@ -60,4 +64,40 @@ type Dissemination struct {
 	Evidence []string `json:"evidence,omitempty"`
 	// SubmissionStage is the stage this dissemination relates to.
 	SubmissionStage Stage `json:"submission_stage,omitempty"`
+}
+
+// Valid reports whether the target is a known dissemination target.
+func (t DisseminationTarget) Valid() bool {
+	switch t {
+	case DisseminationTargetENISA, DisseminationTargetCoordinatingCSIRT, DisseminationTargetConcernedCSIRT:
+		return true
+	}
+	return false
+}
+
+// Valid reports whether the decision is a known dissemination decision.
+func (d DisseminationDecision) Valid() bool {
+	switch d {
+	case DisseminationDecisionShared, DisseminationDecisionDelayed, DisseminationDecisionWithheld, DisseminationDecisionPending:
+		return true
+	}
+	return false
+}
+
+// Validate reports whether the dissemination record is complete enough to be
+// preserved as evidence.
+func (d Dissemination) Validate() error {
+	if !d.Target.Valid() {
+		return fmt.Errorf("cra: dissemination target %q is not valid", d.Target)
+	}
+	if !d.Decision.Valid() {
+		return fmt.Errorf("cra: dissemination decision %q is not valid", d.Decision)
+	}
+	if d.SubmissionStage != "" && !d.SubmissionStage.Valid() {
+		return fmt.Errorf("cra: dissemination submission stage %q is not valid", d.SubmissionStage)
+	}
+	if (d.Decision == DisseminationDecisionDelayed || d.Decision == DisseminationDecisionWithheld) && d.Reason == "" {
+		return errors.New("cra: delayed or withheld dissemination requires a reason")
+	}
+	return nil
 }
