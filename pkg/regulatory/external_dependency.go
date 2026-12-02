@@ -117,8 +117,9 @@ func DefaultExternalDependencies() []ExternalDependency {
 			AsOf:              asOf,
 			NeedsVerification: true,
 			VerificationNote: "Refresh against primary sources before use: NANDO CRA notified-body listings (Regulation (EU) 2024/2847), DAkkS accreditation/notification status, and current BSI/Bundestag disclosures. " +
-				"Direct NANDO machine-readable verification was attempted on 2026-12-02 but the SPA/API returned HTML shells in this environment; verify NANDO directly in a browser or via an official export. " +
-				"Do not treat this snapshot as current status after the as_of date.",
+				"Direct NANDO machine-readable verification was attempted on 2026-12-02 from this environment: webfetch and curl probes to SMCS/NANDO endpoints (including /api/nb/public/legislations?search=2847 and /api/nb/public/notified-bodies?legislation=2847) returned SPA HTML shells or non-machine-readable content; no verifiable CRA notified-body listing was obtained. " +
+				"BSI and DAkkS pages retrieved 2026-12-02 described the notification/accreditation process but published no CRA notified-body count. " +
+				"Do not treat this snapshot as current status after the as_of date; verify NANDO directly in a browser or via an official export before operational or legal decisions.",
 			Impact: "Manufacturers needing third-party CRA conformity assessment may be unable to complete notified-body assessment on planned timelines. " +
 				"Transparenz should surface this as a separate conformity-assessment dependency/risk in planning and evidence packages, distinct from Article 14 reporting workflows.",
 			Citations: []ExternalDependencyCitation{
@@ -136,7 +137,7 @@ func DefaultExternalDependencies() []ExternalDependency {
 					URL:         "https://www.dakks.de/en/pressrelease/dakks-starts-accreditation-process-under-the-cyber-resilience-act.html",
 					Publisher:   "Deutsche Akkreditierungsstelle (DAkkS)",
 					PublishedAt: time.Date(2026, 7, 28, 0, 0, 0, 0, time.UTC),
-					Note:        "Primary source. DAkkS opened CRA accreditation applications (Module B DIN EN ISO/IEC 17065, Module H DIN EN ISO/IEC 17021-1) in consultation with BSI. Retrieved 2026-12-02.",
+					Note:        "Primary source. DAkkS opened CRA accreditation applications (Module B DIN EN ISO/IEC 17065, Module H DIN EN ISO/IEC 17021-1) in consultation with BSI. Retrieved 2026-12-02; page published no CRA notified/accredited-body count.",
 				},
 				{
 					Title:     "BSI - Notification CRA",
@@ -147,7 +148,7 @@ func DefaultExternalDependencies() []ExternalDependency {
 				{
 					Title: "NANDO (New Approach Notified and Designated Organisations) information system",
 					URL:   "https://webgate.ec.europa.eu/single-market-compliance-space/#/notified-bodies",
-					Note:  "Primary register for notified bodies. Direct machine-readable verification attempted 2026-12-02 returned SPA HTML shell; verify CRA Regulation (EU) 2024/2847 listings directly at refresh time.",
+					Note:  "Primary register for notified bodies. Direct machine-readable verification attempted 2026-12-02 from this environment (webfetch/curl, Accept: application/json on SMCS public API endpoints) returned SPA HTML shells/non-machine-readable content; CRA Regulation (EU) 2024/2847 listings must be verified directly in NANDO at refresh time.",
 				},
 			},
 		},

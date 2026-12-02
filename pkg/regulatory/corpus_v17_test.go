@@ -197,6 +197,30 @@ func TestV17Field13EnumIncludesAlreadyExists(t *testing.T) {
 	}
 }
 
+func TestV17PECDelayReasonFormatIsCheckboxList(t *testing.T) {
+	// Evidence: ENISA SRP Glossary v1.7 live page and retained HTML
+	// (ENISA_SRP_GLOSSARY_v1.7_2026-11-27.html) show v29 "PEC Delay Reason" with
+	// Expected format "Select applicable check box" and three checkbox rows for
+	// the Art. 16(2) CRA third-subparagraph circumstances. v1.6.md states
+	// "v29 is a checkbox select". v28 is the parallel PEC option selection and is
+	// FormatList in both v1.6 and v1.7 schemas. This resolves the earlier
+	// conservative FormatText transcription.
+	s := v17Schema(t)
+
+	v28, ok := s.Field(FieldV17PEC)
+	require.True(t, ok)
+	assert.Equal(t, FormatList, v28.Format, "v28 PEC is a select of applicable PEC option(s)")
+
+	v29, ok := s.Field(FieldV17PECDelayReason)
+	require.True(t, ok)
+	assert.Equal(t, FormatList, v29.Format, "v29 PEC Delay Reason is a checkbox select per ENISA glossary format")
+	assert.Equal(t, RequirementNotApplicable, v29.RequirementAt(StageEarlyWarning, EventClassAEV))
+	assert.Equal(t, RequirementOptional, v29.RequirementAt(StageNotification72h, EventClassAEV))
+	assert.Equal(t, RequirementNotApplicable, v29.RequirementAt(StageFinalReport, EventClassAEV))
+	assert.True(t, v29.AppliesTo(EventClassAEV))
+	assert.False(t, v29.AppliesTo(EventClassSI))
+}
+
 func TestV17AwarenessFieldMappingIsPerEventClass(t *testing.T) {
 	aev, ok := AwarenessFieldForV17(EventClassAEV)
 	require.True(t, ok)

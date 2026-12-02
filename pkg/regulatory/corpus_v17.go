@@ -334,8 +334,12 @@ var srp17Matrix = []srp17Field{
 	},
 	{
 		id: FieldV17PECDelayReason, name: "PEC Delay Reason",
-		desc:    "You may select at least one of the three legally specified circumstances justifying withholding the full 72-hour AEV notification from simultaneous access by ENISA and/or delaying wider dissemination. NOTE: the v1.7 HTML presents this position as three checkbox rows; the machine format is recorded as text to avoid guessing a stricter type from the retained artifact.",
-		format:  FormatText,
+		desc: "Selection of at least one of the three legally specified circumstances in Article 16(2) CRA third subparagraph " +
+			"justifying withholding the full 72-hour AEV notification from simultaneous ENISA access and/or delaying wider dissemination. " +
+			"Format is FormatList (checkbox multi-select): the retained v1.7 HTML and live ENISA SRP glossary page both show " +
+			"'Select applicable check box' with three checkbox rows; ENISA_SRP_GLOSSARY_v1.6.md states 'v29 is a checkbox select'. " +
+			"v28 is the parallel PEC option selection and is FormatList.",
+		format:  FormatList,
 		applies: aevOnly,
 		ew:      RequirementNotApplicable, n72: RequirementOptional, fr: RequirementNotApplicable,
 	},
