@@ -243,15 +243,17 @@ func ComputeSourceHash(document []byte) string {
 
 // Registry holds versioned sources and the obligations mapped against them.
 type Registry struct {
-	sources     map[string]Source
-	obligations map[string]Obligation
+	sources                 map[string]Source
+	obligations             map[string]Obligation
+	nationalImplementations map[string]NationalImplementation
 }
 
 // NewRegistry returns an empty registry.
 func NewRegistry() *Registry {
 	return &Registry{
-		sources:     map[string]Source{},
-		obligations: map[string]Obligation{},
+		sources:                 map[string]Source{},
+		obligations:             map[string]Obligation{},
+		nationalImplementations: map[string]NationalImplementation{},
 	}
 }
 
@@ -468,6 +470,17 @@ func (r *Registry) Validate() error {
 			if gs.Authority.Rank() < src.Authority.Rank() {
 				problems = append(problems, fmt.Sprintf(
 					"obligation %s: guidance %s outranks its source %s", id, g, o.SourceKey))
+			}
+		}
+	}
+	for key, n := range r.nationalImplementations {
+		if err := n.Validate(); err != nil {
+			problems = append(problems, fmt.Sprintf("national implementation %s: %v", key, err))
+		}
+		if n.Supersedes != "" {
+			supersededKey := n.ID + "@" + n.Supersedes
+			if _, ok := r.nationalImplementations[supersededKey]; !ok {
+				problems = append(problems, fmt.Sprintf("national implementation %s supersedes %s, which is not registered", key, supersededKey))
 			}
 		}
 	}

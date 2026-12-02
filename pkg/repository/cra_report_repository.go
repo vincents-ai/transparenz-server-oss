@@ -330,6 +330,89 @@ func (r *CRARepository) RecordSubmission(ctx context.Context, report cra.Report,
 	return updated, nil
 }
 
+// RecordSubmissionAcknowledgement records authority/CSIRT receipt
+// acknowledgement for a stage submission.
+//
+// Acknowledgement is a distinct event from submission: submission is what the
+// manufacturer did; acknowledgement is what the receiving authority did. The
+// timestamp is immutable once recorded so receipt cannot be relabelled after
+// the fact.
+func (r *CRARepository) RecordSubmissionAcknowledgement(ctx context.Context, orgID, reportID uuid.UUID, stage cra.Stage, at time.Time, actor string) error {
+	if !stage.Valid() {
+		return fmt.Errorf("cra: unknown stage %q", stage)
+	}
+	if at.IsZero() {
+		return fmt.Errorf("cra: acknowledgement for %s requires a timestamp", stage)
+	}
+	if actor == "" {
+		return errors.New("cra: acknowledgement must be attributable to an actor")
+	}
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var existing models.CRASubmission
+		if err := tx.Where("org_id = ? AND report_id = ? AND stage = ?", orgID, reportID, string(stage)).
+			First(&existing).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return fmt.Errorf("cra: cannot acknowledge %s: no submission recorded", stage)
+			}
+			return err
+		}
+		if existing.AcknowledgedAt != nil {
+			return fmt.Errorf("cra: acknowledgement for %s is immutable once recorded", stage)
+		}
+		res := tx.Model(&models.CRASubmission{}).
+			Where("org_id = ? AND report_id = ? AND stage = ? AND acknowledged_at IS NULL", orgID, reportID, string(stage)).
+			Updates(map[string]any{"acknowledged_at": at, "acknowledged_by": actor})
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return fmt.Errorf("cra: acknowledgement for %s is immutable once recorded", stage)
+		}
+		return nil
+	})
+}
+
+// RecordSubmissionTriage records internal triage/hand-off for a stage
+// submission.
+//
+// Triage is an internal operational event, distinct from ENISA submission and
+// authority receipt. The timestamp is immutable once recorded so hand-off
+// accounting cannot be rewritten after the fact.
+func (r *CRARepository) RecordSubmissionTriage(ctx context.Context, orgID, reportID uuid.UUID, stage cra.Stage, at time.Time, actor string) error {
+	if !stage.Valid() {
+		return fmt.Errorf("cra: unknown stage %q", stage)
+	}
+	if at.IsZero() {
+		return fmt.Errorf("cra: triage for %s requires a timestamp", stage)
+	}
+	if actor == "" {
+		return errors.New("cra: triage must be attributable to an actor")
+	}
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var existing models.CRASubmission
+		if err := tx.Where("org_id = ? AND report_id = ? AND stage = ?", orgID, reportID, string(stage)).
+			First(&existing).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return fmt.Errorf("cra: cannot triage %s: no submission recorded", stage)
+			}
+			return err
+		}
+		if existing.TriagedAt != nil {
+			return fmt.Errorf("cra: triage for %s is immutable once recorded", stage)
+		}
+		res := tx.Model(&models.CRASubmission{}).
+			Where("org_id = ? AND report_id = ? AND stage = ? AND triaged_at IS NULL", orgID, reportID, string(stage)).
+			Updates(map[string]any{"triaged_at": at, "triaged_by": actor})
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return fmt.Errorf("cra: triage for %s is immutable once recorded", stage)
+		}
+		return nil
+	})
+}
+
 // SetFilingFacts records the manufacturer, affected product version and Member
 // States of availability on the report.
 //
@@ -650,12 +733,16 @@ func ToDomain(row *models.CRAReport) (cra.Report, error) {
 	}
 	for _, s := range row.Submissions {
 		r.Submissions = append(r.Submissions, cra.Submission{
-			Stage:         cra.Stage(s.Stage),
-			SubmittedAt:   s.SubmittedAt,
-			CaseReference: s.CaseReference,
-			PackageDigest: s.PackageDigest,
-			SubmittedBy:   s.SubmittedBy,
-			Via:           s.Via,
+			Stage:          cra.Stage(s.Stage),
+			SubmittedAt:    s.SubmittedAt,
+			CaseReference:  s.CaseReference,
+			PackageDigest:  s.PackageDigest,
+			SubmittedBy:    s.SubmittedBy,
+			Via:            s.Via,
+			AcknowledgedAt: s.AcknowledgedAt,
+			AcknowledgedBy: s.AcknowledgedBy,
+			TriagedAt:      s.TriagedAt,
+			TriagedBy:      s.TriagedBy,
 		})
 	}
 	for _, e := range row.Events {

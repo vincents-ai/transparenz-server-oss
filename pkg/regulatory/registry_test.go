@@ -169,10 +169,10 @@ func TestArticle14ObligationIsAnchoredInTheRegulationNotInEnisaGuidance(t *testi
 	assert.Equal(t, InstrumentCRA, o.Instrument)
 	assert.Equal(t, "Article 14", o.Article)
 
-	// ENISA's glossary and the Commission's guidance inform the implementation
-	// but are not the legal basis. Both glossary versions remain cited: the older
-	// one still explains reports filed against the schemas transcribed from it.
-	require.Len(t, o.Guidance, 4)
+	// ENISA's glossary, FAQ snapshots, AR manual, glossary page artifacts and the
+	// Commission's guidance inform the implementation but are not the legal basis.
+	// Historical retained artifacts remain cited so older evidence stays explainable.
+	require.Len(t, o.Guidance, 7)
 	for _, g := range o.Guidance {
 		src, ok := r.SourceByKey(g)
 		require.True(t, ok)

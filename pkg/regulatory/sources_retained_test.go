@@ -98,10 +98,10 @@ func TestSRPFAQIsDatedFromThePageItself(t *testing.T) {
 	src, ok := reg.Source(AuthorityENISAOperationalGuidance, srpFAQDocument, "2026-10-15")
 	require.True(t, ok, "the FAQ must be registered under the date the page states")
 
-	page := string(SRPFAQText())
+	page := string(SRPFAQ20261015Text())
 	assert.Contains(t, page, "Updated: 15 October 2026",
 		"the registered version must be the page's own updated date, not a guess")
-	require.True(t, src.VerifyHash(SRPFAQText()))
+	require.True(t, src.VerifyHash(SRPFAQ20261015Text()))
 
 	// The obligation's start date is corroborated by the same page rather than
 	// resting only on the Regulation's entry into force: the FAQ states the Article
@@ -109,4 +109,65 @@ func TestSRPFAQIsDatedFromThePageItself(t *testing.T) {
 	assert.Contains(t, page, "11 September 2026",
 		"the retained FAQ states the date the Article 14 obligations start, which is "+
 			"what Obligation.AppliesFrom carries")
+}
+
+func TestSRPFAQ20261117IsRetainedAndRegistered(t *testing.T) {
+	reg, _, err := BuildDefaultRegistry(time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+
+	src, ok := reg.Source(AuthorityENISAOperationalGuidance, srpFAQDocument, "2026-11-17")
+	require.True(t, ok, "the 2026-11-17 FAQ snapshot must be registered as retained evidence")
+
+	page := string(SRPFAQ20261117Text())
+	assert.Contains(t, page, "Updated: 17 November 2026")
+	require.True(t, src.VerifyHash(SRPFAQ20261117Text()))
+	assert.True(t, src.IsVerifiable())
+}
+
+func TestSRPARUserManualIsRetainedAndRegistered(t *testing.T) {
+	reg, _, err := BuildDefaultRegistry(time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+
+	src, ok := reg.Source(AuthorityENISAOperationalGuidance, srpARManualDocument, srpARManualVersion)
+	require.True(t, ok, "the AR User Manual must be registered as retained evidence")
+
+	artifact := SRPARUserManualArtifact()
+	require.True(t, artifact.Verify())
+	require.True(t, src.VerifyHash(SRPARUserManualText()))
+	assert.Equal(t, "sha256:e2afc96031eceff4bebd9790256183e4ce6b835d9a1c44f9864e4f3995998f86", src.SourceHash)
+	assert.Equal(t, srpARManualURL, src.SourceURL)
+	// The brief noted "identified as v1.3"; the retained PDF's document history
+	// shows Version 1.1 / v1.0 first version. We record the observed ambiguity,
+	// not a guessed authoritative version.
+	assert.Contains(t, src.Version, "v1.1-observed")
+}
+
+func TestSRPGlossaryV17PageIsRetainedAndRegistered(t *testing.T) {
+	reg, _, err := BuildDefaultRegistry(time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+
+	src, ok := reg.Source(AuthorityENISAOperationalGuidance, srpGlossaryPageDocument, "1.7")
+	require.True(t, ok, "the glossary v1.7 web page must be registered as retained evidence")
+
+	page := string(SRPGlossaryV17PageText())
+	assert.Contains(t, page, "Version 1.7")
+	assert.Contains(t, page, "27 November 2026")
+	require.True(t, src.VerifyHash(SRPGlossaryV17PageText()))
+}
+
+func TestSRPPlatformVersionIsDistinctFromGlossaryVersion(t *testing.T) {
+	// ENISA SRP platform releases (software/UI) have their own versioning, distinct
+	// from SRP Glossary schema/data-field versions. Do not conflate them.
+	reg, _, err := BuildDefaultRegistry(time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+
+	glossaryPage, ok := reg.Source(AuthorityENISAOperationalGuidance, srpGlossaryPageDocument, "1.7")
+	require.True(t, ok)
+	glossarySchema, ok := reg.Source(AuthorityENISAOperationalGuidance, DocSRPGlossary, "1.6")
+	require.True(t, ok)
+
+	assert.NotEqual(t, glossaryPage.Document, glossarySchema.Document,
+		"glossary web page artifact and glossary schema transcription are different source kinds")
+	assert.Contains(t, string(SRPGlossaryV17PageText()), "Glossary",
+		"glossary page artifact should be glossary content, not platform release notes")
 }

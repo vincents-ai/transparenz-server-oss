@@ -100,6 +100,11 @@ type Report struct {
 	// proves a deadline was met.
 	Submissions []Submission `json:"submissions,omitempty"`
 
+	// Disseminations records downstream sharing/availability evidence separately
+	// from the original submission: simultaneous availability to ENISA, sharing
+	// with other concerned CSIRTs, and any exceptional dissemination decisions.
+	Disseminations []Dissemination `json:"disseminations,omitempty"`
+
 	// DispositionReason explains a non-reportable exit. Required for
 	// NOT_REPORTABLE, FALSE_POSITIVE and DUPLICATE.
 	DispositionReason string `json:"disposition_reason,omitempty"`
@@ -170,15 +175,28 @@ func (e *ExploitationEvidence) Validate() error {
 }
 
 // Submission records an actual submission of a stage.
+//
+// A stage filing is not a single instant in operational reality: the
+// manufacturer submits to the SRP, the receiving authority issues an
+// acknowledgement/case reference, and the report is triaged internally for
+// follow-up. These are distinct events with distinct timestamps and must not
+// be collapsed into one field. Collapsing them makes workload accounting,
+// hand-off tracking, and audit reconstruction ambiguous.
+//
+// Timestamps are immutable facts once recorded: the first recorded instant is
+// the one the deadline/accounting is measured against, and a later "corrected"
+// timestamp is precisely what would let a missed obligation be relabelled as
+// met.
 type Submission struct {
 	Stage Stage `json:"stage"`
 
-	// SubmittedAt is the real submission instant. This is a fact, not a
-	// derived value, and it is the anchor for the severe-incident final-report
-	// deadline.
+	// SubmittedAt is the real ENISA/SRP submission instant. This is the
+	// regulatory submission fact, not an authority receipt and not internal
+	// triage. It anchors the severe-incident final-report deadline.
 	SubmittedAt time.Time `json:"submitted_at"`
 
-	// CaseReference is the identifier the receiving authority returned.
+	// CaseReference is the identifier the receiving authority returned. It is
+	// receipt metadata, not proof of when the authority acknowledged receipt.
 	CaseReference string `json:"case_reference,omitempty"`
 
 	// PackageDigest is the SHA-256 of the validated submission package that
@@ -193,6 +211,25 @@ type Submission struct {
 	// the ENISA SRP has no API, so a submission is performed by a person in
 	// the SRP interface and recorded here. See pkg/regulatory/srp.
 	Via string `json:"via,omitempty"`
+
+	// AcknowledgedAt is when the receiving authority/CSIRT acknowledged
+	// receipt (for example, by issuing or confirming a case reference through
+	// the SRP workflow). This is distinct from SubmittedAt: submission is what
+	// the manufacturer did; acknowledgement is what the authority did.
+	// Immutable once recorded.
+	AcknowledgedAt *time.Time `json:"acknowledged_at,omitempty"`
+
+	// AcknowledgedBy is the principal who recorded the authority
+	// acknowledgement.
+	AcknowledgedBy string `json:"acknowledged_by,omitempty"`
+
+	// TriagedAt is when the submission was triaged internally for operational
+	// hand-off. This is an internal workflow event, distinct from ENISA
+	// submission and authority receipt. Immutable once recorded.
+	TriagedAt *time.Time `json:"triaged_at,omitempty"`
+
+	// TriagedBy is the principal who recorded internal triage.
+	TriagedBy string `json:"triaged_by,omitempty"`
 }
 
 // SubmissionFor returns the submission recorded for a stage.

@@ -151,11 +151,20 @@ func (CRAReportEvent) TableName() string { return "compliance.cra_report_events"
 
 // CRASubmission records what was actually sent for one stage.
 //
-// SubmittedAt is a fact. It anchors the severe-incident final-report deadline
-// and it is the proof a deadline was met, so a re-submission updates the
-// reference and never the instant — a later "corrected" timestamp is precisely
-// what would let a missed deadline be relabelled as met. The unique constraint
-// on (report_id, stage) enforces that structurally.
+// SubmittedAt is the ENISA/SRP submission fact. It anchors the severe-incident
+// final-report deadline and is the proof a deadline was met, so a
+// re-submission updates the reference and never the instant — a later
+// "corrected" timestamp is precisely what would let a missed deadline be
+// relabelled as met.
+//
+// Authority acknowledgement and internal triage are distinct operational
+// events. They are recorded separately from submission and their timestamps
+// are immutable once set, so workload accounting and hand-offs cannot be
+// reconstructed by guessing from case references or status changes.
+//
+// The unique constraint on (report_id, stage) enforces one submission record
+// per stage; acknowledgement/triage update that same record without mutating
+// the original submission instant.
 type CRASubmission struct {
 	ID       uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
 	OrgID    uuid.UUID `gorm:"type:uuid;not null;index:idx_cra_submissions_org" json:"org_id"`
@@ -168,7 +177,18 @@ type CRASubmission struct {
 	SubmittedBy   string    `gorm:"not null;default:''" json:"submitted_by,omitempty"`
 	// Via is "human_srp" today: the ENISA Single Reporting Platform publishes
 	// no API, so a person files and this records the fact.
-	Via       string    `gorm:"not null;default:'human_srp'" json:"via,omitempty"`
+	Via string `gorm:"not null;default:'human_srp'" json:"via,omitempty"`
+
+	// AcknowledgedAt is the authority/CSIRT receipt acknowledgement instant.
+	// Distinct from SubmittedAt. Immutable once recorded.
+	AcknowledgedAt *time.Time `json:"acknowledged_at,omitempty"`
+	AcknowledgedBy string     `gorm:"not null;default:''" json:"acknowledged_by,omitempty"`
+
+	// TriagedAt is the internal triage/hand-off instant. Distinct from ENISA
+	// submission and authority receipt. Immutable once recorded.
+	TriagedAt *time.Time `json:"triaged_at,omitempty"`
+	TriagedBy string     `gorm:"not null;default:''" json:"triaged_by,omitempty"`
+
 	CreatedAt time.Time `json:"created_at"`
 }
 

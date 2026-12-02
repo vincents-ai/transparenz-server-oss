@@ -365,16 +365,51 @@ func BuildDefaultRegistry(retrievedAt time.Time) (*Registry, *SchemaRegistry, er
 		SourceHash:      ComputeSourceHash([]byte(DocSRPGlossary + "|1.3")),
 		SourceURL:       "https://www.enisa.europa.eu/topics/cra/single-reporting-platform",
 	}
-	// Retained, and dated from the page instead of from a guess: the FAQ says
-	// "Updated: 15 October 2026", not the 2026-09-17 the registry claimed.
-	srpFAQ := Source{
+	// Retained, and dated from the page instead of from a guess. Historical
+	// snapshots are kept as evidence; never overwrite old artifacts.
+	srpFAQ20261015 := Source{
 		Authority:       AuthorityENISAOperationalGuidance,
 		Document:        srpFAQDocument,
 		ArtifactDerived: ArtifactRetained,
-		PublicationDate: srpFAQUpdated,
-		EffectiveFrom:   srpFAQUpdated,
+		PublicationDate: srpFAQ20261015Updated,
+		EffectiveFrom:   srpFAQ20261015Updated,
 	}
-	srpFAQ.AttachArtifact(SRPFAQArtifact())
+	srpFAQ20261015.AttachArtifact(SRPFAQ20261015Artifact())
+
+	srpFAQ20261117 := Source{
+		Authority:       AuthorityENISAOperationalGuidance,
+		Document:        srpFAQDocument,
+		ArtifactDerived: ArtifactRetained,
+		PublicationDate: srpFAQ20261117Updated,
+		EffectiveFrom:   srpFAQ20261117Updated,
+		Supersedes:      srpFAQ20261015Updated.Format("2006-01-02"),
+	}
+	srpFAQ20261117.AttachArtifact(SRPFAQ20261117Artifact())
+
+	// Assigned Representative User Manual, retained as linked from the SRP page.
+	// The brief noted "identified as v1.3" ambiguity; the retained PDF contains
+	// "Version: 1.1" in its document history. We retain bytes/hash and record the
+	// observed label rather than guessing.
+	srpARManual := Source{
+		Authority:       AuthorityENISAOperationalGuidance,
+		Document:        srpARManualDocument,
+		ArtifactDerived: ArtifactRetained,
+		PublicationDate: srpARManualPublished,
+		EffectiveFrom:   srpARManualPublished,
+	}
+	srpARManual.AttachArtifact(SRPARUserManualArtifact())
+
+	// Glossary v1.7 web page, retained as evidence. This is a page artifact, not
+	// a schema transcription - platform/glossary versioning are distinct.
+	srpGlossaryV17Page := Source{
+		Authority:       AuthorityENISAOperationalGuidance,
+		Document:        srpGlossaryPageDocument,
+		Version:         srpGlossaryV17Version,
+		ArtifactDerived: ArtifactRetained,
+		PublicationDate: srpGlossaryV17Published,
+		EffectiveFrom:   srpGlossaryV17Published,
+	}
+	srpGlossaryV17Page.AttachArtifact(SRPGlossaryV17PageArtifact())
 
 	// The v1.6 glossary is the first source in this registry whose hash is
 	// computed from retained text rather than from a label. That is the whole
@@ -383,7 +418,16 @@ func BuildDefaultRegistry(retrievedAt time.Time) (*Registry, *SchemaRegistry, er
 	// embedded in this package, so anyone who has the binary can recompute it.
 	srpGlossaryV16 := SRPGlossaryV16Source()
 
-	for _, s := range []Source{craSource, commissionGuidance, srpGlossary, srpFAQ, srpGlossaryV16} {
+	for _, s := range []Source{
+		craSource,
+		commissionGuidance,
+		srpGlossary,
+		srpFAQ20261015,
+		srpFAQ20261117,
+		srpARManual,
+		srpGlossaryV17Page,
+		srpGlossaryV16,
+	} {
 		if err := r.AddSource(s); err != nil {
 			return nil, nil, err
 		}
@@ -400,7 +444,10 @@ func BuildDefaultRegistry(retrievedAt time.Time) (*Registry, *SchemaRegistry, er
 			commissionGuidance.Key(),
 			srpGlossary.Key(),
 			srpGlossaryV16.Key(),
-			srpFAQ.Key(),
+			srpFAQ20261015.Key(),
+			srpFAQ20261117.Key(),
+			srpARManual.Key(),
+			srpGlossaryV17Page.Key(),
 		},
 		AppliesFrom: time.Date(2026, 9, 11, 0, 0, 0, 0, time.UTC),
 		AppliesTo:   "manufacturer",
@@ -459,6 +506,11 @@ func BuildDefaultRegistry(retrievedAt time.Time) (*Registry, *SchemaRegistry, er
 	sr := NewSchemaRegistry()
 	for _, s := range []*ReportingSchema{v1, v2, v3} {
 		if err := sr.Register(s); err != nil {
+			return nil, nil, err
+		}
+	}
+	for _, ni := range DefaultNationalImplementations() {
+		if err := r.AddNationalImplementation(ni); err != nil {
 			return nil, nil, err
 		}
 	}
