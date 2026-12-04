@@ -35,6 +35,16 @@ import (
 //go:embed COMMISSION_GUIDANCE_C2026_5252_ANNEX.pdf
 var commissionGuidanceRetained []byte
 
+// OJ publication provenance for the same CRA guidance line.
+//
+// C(2026) 5252 final annex is the retained guidance artifact. The Commission
+// guidance was also published in the Official Journal as C/2026/6013 (C series,
+// 2026-11-17). This retained note links that publication provenance only; it
+// carries no guidance text and creates no obligation or reporting meaning.
+//
+//go:embed COMMISSION_GUIDANCE_C2026_5252_OJ_C_2026_6013_PROVENANCE.txt
+var commissionGuidanceOJC20266013Provenance []byte
+
 // ENISA SRP FAQ, retained as served.
 //
 // Platform-vs-glossary distinction: ENISA publishes the Single Reporting
@@ -66,6 +76,18 @@ var srpFAQ20261117Retained []byte
 //go:embed ENISA_SRP_AR_USER_MANUAL_2026-09.pdf
 var srpARManualRetained []byte
 
+// ENISA SRP Assigned Representative User Manual v1.4 (November 2026), retained
+// as published.
+//
+// ENISA's SRP page linked the AR User Manual as v1.4 (Nov 2026). The retained
+// PDF cover/title pages state "AR User Manual V1.4" / "Version: 1.4" and
+// "NOVEMBER 2026", but internal page headers show "Version: 1.3". We retain the
+// bytes and hash as evidence and record the observed ambiguity rather than
+// guessing which label is authoritative. Old artifacts are never overwritten.
+//
+//go:embed ENISA_SRP_AR_USER_MANUAL_2026-11-v1.4.pdf
+var srpARManualV14Retained []byte
+
 // ENISA SRP Glossary v1.7 web page, retained as served.
 //
 // This is the glossary page artifact, not a schema transcription. Schema
@@ -92,6 +114,13 @@ const (
 	// offers for the annex.
 	commissionGuidanceURL = "https://ec.europa.eu/newsroom/dae/redirection/document/131456"
 
+	// commissionGuidanceOJPublicationDocument identifies the Official Journal
+	// publication of the same Commission CRA guidance line. This is provenance
+	// metadata only; the retained guidance text remains the C(2026) 5252 annex.
+	commissionGuidanceOJPublicationDocument = "Commission guidance on the application of the Cyber Resilience Act (OJ publication)"
+	commissionGuidanceOJPublicationVersion  = "C/2026/6013"
+	commissionGuidanceOJPublicationURL      = "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=OJ:C_2026006013"
+
 	// srpFAQDocument and version identify the ENISA FAQ page. Its own "Updated:"
 	// line is the version, because ENISA does not version the page.
 	srpFAQDocument = "ENISA SRP FAQ"
@@ -100,6 +129,9 @@ const (
 	srpARManualDocument = "ENISA SRP AR User Manual"
 	srpARManualVersion  = "2026-09-17-pdf-v1.1-observed"
 	srpARManualURL      = "https://www.enisa.europa.eu/sites/default/files/2026-09/CRA%20SRP%20--%20AR%20User%20Manual.pdf"
+
+	srpARManualV14Version = "2026-11-17-pdf-v1.4-observed"
+	srpARManualV14URL     = "https://www.enisa.europa.eu/sites/default/files/2026-11/SRP%20-%20User%20Manual%20-%20ARs%20v1.4.pdf"
 
 	srpGlossaryPageDocument = "ENISA SRP Glossary web page"
 	srpGlossaryV17Version   = "1.7"
@@ -111,6 +143,16 @@ var (
 	commissionGuidancePublished = time.Date(2026, 7, 27, 0, 0, 0, 0, time.UTC)
 	// commissionGuidanceRetrieved is when these bytes were fetched.
 	commissionGuidanceRetrieved = time.Date(2026, 10, 26, 0, 0, 0, 0, time.UTC)
+
+	// commissionGuidanceOJPublished is the OJ C series publication date for the
+	// same CRA guidance line (C/2026/6013).
+	commissionGuidanceOJPublished = time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC)
+	// commissionGuidanceOJProvenanceRecorded is when this provenance link was
+	// recorded. The retained bytes are a provenance note (not the OJ document):
+	// EUR-Lex serves OJ content behind a WAF challenge in automated contexts, so
+	// we retain a verifiable link record rather than claiming to have retained the
+	// OJ page/PDF.
+	commissionGuidanceOJProvenanceRecorded = time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)
 
 	// srpFAQ20261015Updated is the page's own "Updated:" date for the 2026-10-15
 	// retained snapshot.
@@ -129,6 +171,12 @@ var (
 	// srpARManualRetrieved is when these bytes were fetched.
 	srpARManualRetrieved = time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
 
+	// srpARManualV14Published is the PDF metadata CreationDate/ModDate (2026-11-17)
+	// and matches the November 2026 cover label.
+	srpARManualV14Published = time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC)
+	// srpARManualV14Retrieved is when these bytes were fetched.
+	srpARManualV14Retrieved = time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)
+
 	// srpGlossaryV17Published is the page's own "Last update" date.
 	srpGlossaryV17Published = time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC)
 	// srpGlossaryV17Retrieved is when these bytes were fetched.
@@ -140,6 +188,17 @@ func CommissionGuidanceArtifact() SourceArtifact {
 	return NewSourceArtifact(
 		commissionGuidanceDocument, commissionGuidanceVersion, commissionGuidanceURL,
 		commissionGuidanceRetrieved, commissionGuidanceRetained, "",
+	)
+}
+
+// CommissionGuidanceOJPublicationProvenanceArtifact returns the retained
+// provenance note linking the C(2026) 5252 guidance line to its OJ publication
+// (C/2026/6013). The retained bytes are a provenance link record, not OJ
+// guidance text, and carry no legal meaning.
+func CommissionGuidanceOJPublicationProvenanceArtifact() SourceArtifact {
+	return NewSourceArtifact(
+		commissionGuidanceOJPublicationDocument, commissionGuidanceOJPublicationVersion, commissionGuidanceOJPublicationURL,
+		commissionGuidanceOJProvenanceRecorded, commissionGuidanceOJC20266013Provenance, "",
 	)
 }
 
@@ -162,11 +221,23 @@ func SRPFAQ20261117Artifact() SourceArtifact {
 // SRPFAQArtifact returns the latest retained FAQ page snapshot as evidence.
 func SRPFAQArtifact() SourceArtifact { return SRPFAQ20261117Artifact() }
 
-// SRPARUserManualArtifact returns the retained AR User Manual as evidence.
+// SRPARUserManualArtifact returns the retained AR User Manual (2026-09, v1.1
+// observed) as evidence. Kept for backward-compatible callers; the v1.4 manual
+// is available as SRPARUserManualV14Artifact.
 func SRPARUserManualArtifact() SourceArtifact {
 	return NewSourceArtifact(
 		srpARManualDocument, srpARManualVersion, srpARManualURL,
 		srpARManualRetrieved, srpARManualRetained, "",
+	)
+}
+
+// SRPARUserManualV14Artifact returns the retained AR User Manual v1.4 (November
+// 2026 cover) as evidence. The cover states v1.4 but internal page headers show
+// v1.3; the artifact retains bytes and records the observed ambiguity.
+func SRPARUserManualV14Artifact() SourceArtifact {
+	return NewSourceArtifact(
+		srpARManualDocument, srpARManualV14Version, srpARManualV14URL,
+		srpARManualV14Retrieved, srpARManualV14Retained, "",
 	)
 }
 
@@ -181,9 +252,13 @@ func SRPGlossaryV17PageArtifact() SourceArtifact {
 
 // CRAGuidanceText and SRPFAQ*Text expose retained bytes so tests can check
 // what the product says about them.
-func CRAGuidanceText() []byte        { return commissionGuidanceRetained }
+func CRAGuidanceText() []byte { return commissionGuidanceRetained }
+func CommissionGuidanceOJC20266013ProvenanceText() []byte {
+	return commissionGuidanceOJC20266013Provenance
+}
 func SRPFAQ20261015Text() []byte     { return srpFAQ20261015Retained }
 func SRPFAQ20261117Text() []byte     { return srpFAQ20261117Retained }
 func SRPFAQText() []byte             { return srpFAQ20261117Retained }
 func SRPARUserManualText() []byte    { return srpARManualRetained }
+func SRPARUserManualV14Text() []byte { return srpARManualV14Retained }
 func SRPGlossaryV17PageText() []byte { return srpGlossaryV17PageRetained }

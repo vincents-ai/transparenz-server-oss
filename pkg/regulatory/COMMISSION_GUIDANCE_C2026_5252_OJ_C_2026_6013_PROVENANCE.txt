@@ -1,0 +1,17 @@
+Provenance record (publication link only; no legal meaning, no guidance text reproduced)
+
+Commission guidance on the application of the Cyber Resilience Act
+  OJ publication: C/2026/6013
+  Official Journal of the European Union, C series
+  Publication date: 2026-11-17
+  OJ URI: https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=OJ:C_2026006013
+
+Linked retained guidance artifact in this corpus:
+  Commission guidance on the application of Regulation (EU) 2024/2847 (CRA)
+  C(2026) 5252 final, Annex (retained as COMMISSION_GUIDANCE_C2026_5252_ANNEX.pdf)
+
+Relation:
+  This OJ C/2026/6013 publication is the Official Journal publication of the same
+  Commission CRA guidance line as the retained C(2026) 5252 final annex. This record
+  exists only to link publication provenance; it does not reproduce guidance text and
+  does not create, modify, or supersede any CRA obligation or reporting meaning.

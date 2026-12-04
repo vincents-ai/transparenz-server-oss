@@ -354,6 +354,19 @@ func BuildDefaultRegistry(retrievedAt time.Time) (*Registry, *SchemaRegistry, er
 		EffectiveFrom:   time.Date(2026, 9, 11, 0, 0, 0, 0, time.UTC),
 	}
 	commissionGuidance.AttachArtifact(CommissionGuidanceArtifact())
+	// OJ publication provenance for the same CRA guidance line. Registered as a
+	// source record for traceability, but intentionally NOT added to obligation
+	// Guidance: it is the same guidance published in the Official Journal (not a
+	// separate source of legal/operational meaning), so citing it as guidance would
+	// duplicate meaning.
+	commissionGuidanceOJPublication := Source{
+		Authority:       AuthorityCommissionGuidance,
+		Document:        commissionGuidanceOJPublicationDocument,
+		ArtifactDerived: ArtifactRetained,
+		PublicationDate: commissionGuidanceOJPublished,
+		EffectiveFrom:   commissionGuidanceOJPublished,
+	}
+	commissionGuidanceOJPublication.AttachArtifact(CommissionGuidanceOJPublicationProvenanceArtifact())
 	srpGlossary := Source{
 		Authority:       AuthorityENISAOperationalGuidance,
 		Document:        DocSRPGlossary,
@@ -399,6 +412,19 @@ func BuildDefaultRegistry(retrievedAt time.Time) (*Registry, *SchemaRegistry, er
 	}
 	srpARManual.AttachArtifact(SRPARUserManualArtifact())
 
+	// AR User Manual v1.4 (November 2026 cover). The cover/title pages state
+	// v1.4 but internal page headers show v1.3; we retain bytes/hash and record
+	// the observed ambiguity. This supersedes the 2026-09 retained manual.
+	srpARManualV14 := Source{
+		Authority:       AuthorityENISAOperationalGuidance,
+		Document:        srpARManualDocument,
+		ArtifactDerived: ArtifactRetained,
+		PublicationDate: srpARManualV14Published,
+		EffectiveFrom:   srpARManualV14Published,
+		Supersedes:      srpARManualVersion,
+	}
+	srpARManualV14.AttachArtifact(SRPARUserManualV14Artifact())
+
 	// Glossary v1.7 web page, retained as evidence. This is a page artifact, not
 	// a schema transcription - platform/glossary versioning are distinct.
 	srpGlossaryV17Page := Source{
@@ -426,10 +452,12 @@ func BuildDefaultRegistry(retrievedAt time.Time) (*Registry, *SchemaRegistry, er
 	for _, s := range []Source{
 		craSource,
 		commissionGuidance,
+		commissionGuidanceOJPublication,
 		srpGlossary,
 		srpFAQ20261015,
 		srpFAQ20261117,
 		srpARManual,
+		srpARManualV14,
 		srpGlossaryV17Page,
 		srpGlossaryV16,
 		srpGlossaryV17,

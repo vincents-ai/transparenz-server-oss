@@ -142,6 +142,35 @@ func TestSRPARUserManualIsRetainedAndRegistered(t *testing.T) {
 	assert.Contains(t, src.Version, "v1.1-observed")
 }
 
+func TestSRPARUserManualV14IsRetainedAndRegistered(t *testing.T) {
+	reg, _, err := BuildDefaultRegistry(time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+
+	src, ok := reg.Source(AuthorityENISAOperationalGuidance, srpARManualDocument, srpARManualV14Version)
+	require.True(t, ok, "the AR User Manual v1.4 must be registered as retained evidence")
+
+	artifact := SRPARUserManualV14Artifact()
+	require.True(t, artifact.Verify())
+	require.True(t, src.VerifyHash(SRPARUserManualV14Text()))
+	assert.Equal(t, "sha256:dcea4379167245b8dadf250e4e8ffdd9b41b4c5822538ddc0f0325d97fc3c5d6", src.SourceHash)
+	assert.Equal(t, srpARManualV14URL, src.SourceURL)
+	assert.True(t, src.IsVerifiable())
+	assert.Equal(t, srpARManualVersion, src.Supersedes)
+
+	// The ENISA SRP page links this as v1.4 (Nov 2026). The retained PDF cover
+	// states V1.4 / Version: 1.4, but internal page headers show Version: 1.3.
+	// Record the observed ambiguity; do not guess which label is authoritative.
+	// (The ambiguity is observable via pdftotext; raw PDF bytes are compressed.)
+	assert.Contains(t, src.Version, "v1.4-observed")
+	assert.NotEqual(t, srpARManualVersion, srpARManualV14Version)
+	assert.NotEmpty(t, SRPARUserManualV14Text())
+
+	// Old evidence remains registered (never overwritten).
+	old, ok := reg.Source(AuthorityENISAOperationalGuidance, srpARManualDocument, srpARManualVersion)
+	require.True(t, ok, "old 2026-09 AR manual must remain registered")
+	require.True(t, old.VerifyHash(SRPARUserManualText()))
+}
+
 func TestSRPGlossaryV17PageIsRetainedAndRegistered(t *testing.T) {
 	reg, _, err := BuildDefaultRegistry(time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC))
 	require.NoError(t, err)
@@ -170,4 +199,43 @@ func TestSRPPlatformVersionIsDistinctFromGlossaryVersion(t *testing.T) {
 		"glossary web page artifact and glossary schema transcription are different source kinds")
 	assert.Contains(t, string(SRPGlossaryV17PageText()), "Glossary",
 		"glossary page artifact should be glossary content, not platform release notes")
+}
+
+func TestCommissionGuidanceOJPublicationProvenanceIsLinkedNotDuplicated(t *testing.T) {
+	reg, _, err := BuildDefaultRegistry(time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+
+	oj, ok := reg.Source(AuthorityCommissionGuidance, commissionGuidanceOJPublicationDocument, commissionGuidanceOJPublicationVersion)
+	require.True(t, ok, "OJ C/2026/6013 provenance record must be registered")
+	assert.Equal(t, "2026-11-17T00:00:00Z", oj.PublicationDate.Format(time.RFC3339))
+	assert.Equal(t, commissionGuidanceOJPublicationURL, oj.SourceURL)
+	assert.True(t, oj.IsVerifiable(), "provenance record must be retained/verifiable")
+	require.True(t, oj.VerifyHash(CommissionGuidanceOJC20266013ProvenanceText()))
+
+	note := string(CommissionGuidanceOJC20266013ProvenanceText())
+	assert.Contains(t, note, "C/2026/6013")
+	assert.Contains(t, note, "2026-11-17")
+	assert.Contains(t, note, "C(2026) 5252 final, Annex")
+	assert.Contains(t, note, "Commission CRA guidance line")
+	assert.Contains(t, note, "same")
+	assert.Contains(t, note, "does not create, modify, or supersede any CRA obligation")
+
+	// The OJ publication is provenance for the same guidance line; it must not be
+	// cited as separate guidance on the obligation (that would duplicate meaning).
+	o, ok := reg.Obligation(ObligationCRAArticle14Report)
+	require.True(t, ok)
+	for _, g := range o.Guidance {
+		assert.NotEqual(t, oj.Key(), g, "OJ provenance record must not be cited as obligation guidance")
+	}
+	// The retained C(2026) 5252 annex remains the cited guidance source.
+	cited := false
+	for _, g := range o.Guidance {
+		src, ok := reg.SourceByKey(g)
+		require.True(t, ok)
+		if src.Document == commissionGuidanceDocument && src.Version == commissionGuidanceVersion {
+			cited = true
+			assert.True(t, src.IsVerifiable())
+		}
+	}
+	assert.True(t, cited, "C(2026) 5252 annex must remain the cited guidance source")
 }

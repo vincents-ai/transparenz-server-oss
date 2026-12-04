@@ -1,0 +1,120 @@
+{
+  "version": "nis2-incident-template-draft-2026-initiative-19595-v0",
+  "stage": "early_warning",
+  "incident_id": "11111111-1111-1111-1111-111111111111",
+  "generated_at": "2026-12-01T11:00:00Z",
+  "fields": [
+    {
+      "id": "incident_id",
+      "label": "Incident identifier (internal)",
+      "value": "11111111-1111-1111-1111-111111111111",
+      "source": "incident.id",
+      "confirmed": true,
+      "notes": "Internal UUID; annex may require authority case reference."
+    },
+    {
+      "id": "org_id",
+      "label": "Organisation identifier (internal)",
+      "value": "22222222-2222-2222-2222-222222222222",
+      "source": "incident.org_id",
+      "confirmed": true,
+      "notes": "Tenant scope; annex will require legal entity details."
+    },
+    {
+      "id": "title",
+      "label": "Incident title/summary",
+      "value": "Example significant incident",
+      "source": "incident.title",
+      "confirmed": true,
+      "notes": "Map to annex summary field after verification."
+    },
+    {
+      "id": "description",
+      "label": "Incident description",
+      "value": "Non-binding example for template mapping tests.",
+      "source": "incident.description",
+      "confirmed": true,
+      "notes": "Free text; annex may require structured description."
+    },
+    {
+      "id": "category",
+      "label": "Incident category (internal taxonomy)",
+      "value": "outage",
+      "source": "incident.category",
+      "confirmed": true,
+      "notes": "Internal taxonomy; map to annex taxonomy when known."
+    },
+    {
+      "id": "severity",
+      "label": "Severity (internal)",
+      "value": "high",
+      "source": "incident.severity",
+      "confirmed": true,
+      "notes": "Not a legal NIS2 significance determination."
+    },
+    {
+      "id": "entity_class",
+      "label": "Entity class (internal)",
+      "value": "essential",
+      "source": "incident.entity_class",
+      "confirmed": true,
+      "notes": "Used for Art.23(3) policy selection where applicable."
+    },
+    {
+      "id": "policy_version",
+      "label": "Policy version",
+      "value": "art23-default",
+      "source": "incident.policy_version",
+      "confirmed": true,
+      "notes": "Auditability of applied reporting windows."
+    },
+    {
+      "id": "awareness_at",
+      "label": "Awareness timestamp (Art.23 clock anchor)",
+      "value": "2026-12-01T10:00:00Z",
+      "source": "incident.awareness_at",
+      "confirmed": true,
+      "notes": "Do not substitute detected_at."
+    },
+    {
+      "id": "awareness_source",
+      "label": "Awareness source",
+      "value": "internal_telemetry",
+      "source": "incident.awareness_source",
+      "confirmed": true
+    },
+    {
+      "id": "awareness_evidence",
+      "label": "Awareness evidence reference",
+      "value": "ticket:INC-42",
+      "source": "incident.awareness_evidence",
+      "confirmed": true
+    },
+    {
+      "id": "csirt_reference",
+      "label": "CSIRT/authority case reference",
+      "value": "CSIRT-CASE-123",
+      "source": "incident.csirt_reference",
+      "confirmed": true,
+      "notes": "May be per-stage in adopted template."
+    },
+    {
+      "id": "detected_at",
+      "label": "Detected/recorded timestamp (internal)",
+      "value": "2026-12-01T10:15:00Z",
+      "source": "incident.detected_at",
+      "confirmed": true,
+      "notes": "Internal record time; not Art.23 clock anchor."
+    }
+  ],
+  "unknown_annex_fields": [
+    "DRAFT-UNVERIFIED: affected entity legal identity/contact/sector/NIS2 entity type fields",
+    "DRAFT-UNVERIFIED: Member State/competent authority/CSIRT routing fields",
+    "DRAFT-UNVERIFIED: cross-border impact structured fields",
+    "DRAFT-UNVERIFIED: suspected unlawful/malicious act classification fields",
+    "DRAFT-UNVERIFIED: early warning summary fields required by annex",
+    "DRAFT-UNVERIFIED: initial service impact indicators required by annex"
+  ],
+  "draft": true,
+  "source_initiative_url": "https://ec.europa.eu/info/law/better-regulation/have-your-say/initiatives/19595-Cybersecurity-common-incident-reporting-templates-under-the-NIS2-Directive_en"
+}
