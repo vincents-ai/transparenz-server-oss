@@ -9,6 +9,7 @@ package rest
 import (
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -304,10 +305,115 @@ func (h *NIS2Handler) TriageSubmission(c *gin.Context) {
 	c.JSON(http.StatusOK, report)
 }
 
+type nis2DraftPayloadRequest struct {
+	Version string            `json:"version" binding:"required,max=128"`
+	Fields  map[string]string `json:"fields" binding:"required"`
+	Actor   string            `json:"actor" binding:"omitempty,max=256"`
+}
+
+// UpsertDraftPayload stores a DRAFT (non-binding) template payload for a report stage.
+// It fails closed on unknown version/stage/fields. No submission is performed.
+func (h *NIS2Handler) UpsertDraftPayload(c *gin.Context) {
+	orgUUID, ok := middleware.RequireOrgUUID(c)
+	if !ok {
+		return
+	}
+	reportID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		api.BadRequest(c, "invalid report id")
+		return
+	}
+	stage := c.Param("stage")
+	var req nis2DraftPayloadRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		api.BadRequest(c, "invalid request body: version and fields are required")
+		return
+	}
+	actor := req.Actor
+	if actor == "" {
+		actor = "api"
+	}
+	row, doc, err := h.svc.UpsertDraftPayload(middleware.ContextWithOrgID(c.Request.Context(), orgUUID), orgUUID, reportID, services.NIS2DraftPayloadInput{
+		Version: req.Version,
+		Stage:   stage,
+		Fields:  req.Fields,
+		Actor:   actor,
+	}, time.Time{})
+	if err != nil {
+		h.writeNIS2Error(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"draft":                   true,
+		"draft_status":            "draft_extracted_non_binding",
+		"non_binding":             true,
+		"binding":                 false,
+		"no_submission_performed": true,
+		"payload":                 row,
+		"preview":                 doc,
+	})
+}
+
+// GetDraftPayload returns a stored DRAFT (non-binding) template payload for a report stage.
+func (h *NIS2Handler) GetDraftPayload(c *gin.Context) {
+	orgUUID, ok := middleware.RequireOrgUUID(c)
+	if !ok {
+		return
+	}
+	reportID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		api.BadRequest(c, "invalid report id")
+		return
+	}
+	stage := c.Param("stage")
+	row, err := h.svc.GetDraftPayload(middleware.ContextWithOrgID(c.Request.Context(), orgUUID), orgUUID, reportID, stage)
+	if err != nil {
+		h.writeNIS2Error(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"draft":        true,
+		"draft_status": "draft_extracted_non_binding",
+		"non_binding":  true,
+		"binding":      false,
+		"payload":      row,
+	})
+}
+
+// ExportDraftPayload renders a DRAFT (non-binding) template payload preview/export.
+// No submission is performed; output is not an adopted/final template.
+func (h *NIS2Handler) ExportDraftPayload(c *gin.Context) {
+	orgUUID, ok := middleware.RequireOrgUUID(c)
+	if !ok {
+		return
+	}
+	reportID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		api.BadRequest(c, "invalid report id")
+		return
+	}
+	stage := c.Param("stage")
+	doc, err := h.svc.ExportDraftPayload(middleware.ContextWithOrgID(c.Request.Context(), orgUUID), orgUUID, reportID, stage, time.Time{})
+	if err != nil {
+		h.writeNIS2Error(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"draft":                   true,
+		"draft_status":            "draft_extracted_non_binding",
+		"non_binding":             true,
+		"binding":                 false,
+		"no_submission_performed": true,
+		"export":                  doc,
+	})
+}
+
 func (h *NIS2Handler) writeNIS2Error(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, services.ErrNIS2ReportNotFound), errors.Is(err, repository.ErrNIS2ReportNotFound):
 		api.NotFound(c, "nis2 report not found")
+	case err != nil && strings.Contains(err.Error(), "draft payload not found"):
+		api.NotFound(c, err.Error())
 	default:
 		// Domain/repo validation errors are client errors; keep message but do not leak internals beyond it.
 		// Use 400 for validation/state errors.

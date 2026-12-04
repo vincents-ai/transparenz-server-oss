@@ -250,6 +250,11 @@ func runServer() {
 		api.POST("/nis2/reports/:id/submissions", nis2Handler.RecordSubmission)
 		api.POST("/nis2/reports/:id/submissions/:stage/ack", nis2Handler.AcknowledgeSubmission)
 		api.POST("/nis2/reports/:id/submissions/:stage/triage", nis2Handler.TriageSubmission)
+		// Draft (non-binding) template payloads (Ares 2026-10961481 extracted annex).
+		// No ENISA submission, no final/adopted template claims.
+		api.PUT("/nis2/reports/:id/draft-payloads/:stage", nis2Handler.UpsertDraftPayload)
+		api.GET("/nis2/reports/:id/draft-payloads/:stage", nis2Handler.GetDraftPayload)
+		api.GET("/nis2/reports/:id/draft-payloads/:stage/export", nis2Handler.ExportDraftPayload)
 
 		api.GET("/alerts/stream", alertHandler.StreamAlerts)
 

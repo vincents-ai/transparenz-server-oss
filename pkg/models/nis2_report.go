@@ -127,3 +127,28 @@ type NIS2Submission struct {
 }
 
 func (NIS2Submission) TableName() string { return "compliance.nis2_submissions" }
+
+// NIS2DraftTemplatePayload stores a draft (non-binding) NIS2 incident reporting
+// template payload per report+stage.
+//
+// DRAFT / NON-BINDING: extracted from the Commission draft implementing act
+// annex (Ares(2026)10961481, initiative 19595). Not an adopted Official Journal
+// template and not an authority submission.
+type NIS2DraftTemplatePayload struct {
+	ID          uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	OrgID       uuid.UUID `gorm:"type:uuid;not null;index:idx_nis2_report_draft_payloads_org_report" json:"org_id"`
+	ReportID    uuid.UUID `gorm:"type:uuid;not null;uniqueIndex:uq_nis2_report_draft_payloads_report_stage" json:"report_id"`
+	Stage       string    `gorm:"type:text;not null;uniqueIndex:uq_nis2_report_draft_payloads_report_stage" json:"stage"`
+	Version     string    `gorm:"type:text;not null" json:"version"`
+	Payload     JSONMap   `gorm:"type:jsonb;serializer:json;not null;default:'{}'" json:"payload"`
+	Draft       bool      `gorm:"not null;default:true" json:"draft"`
+	DraftStatus string    `gorm:"type:text;not null;default:'draft_extracted_non_binding'" json:"draft_status"`
+	CreatedBy   string    `gorm:"not null;default:''" json:"created_by,omitempty"`
+	UpdatedBy   string    `gorm:"not null;default:''" json:"updated_by,omitempty"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+func (NIS2DraftTemplatePayload) TableName() string {
+	return "compliance.nis2_report_draft_payloads"
+}

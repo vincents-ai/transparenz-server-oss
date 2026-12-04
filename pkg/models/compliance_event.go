@@ -40,11 +40,22 @@ func (j JSONMap) Value() (driver.Value, error) {
 }
 
 func (j *JSONMap) Scan(value interface{}) error {
-	bytes, ok := value.([]byte)
-	if !ok {
+	switch v := value.(type) {
+	case []byte:
+		if len(v) == 0 {
+			*j = JSONMap{}
+			return nil
+		}
+		return json.Unmarshal(v, j)
+	case string:
+		if v == "" {
+			*j = JSONMap{}
+			return nil
+		}
+		return json.Unmarshal([]byte(v), j)
+	default:
 		return nil
 	}
-	return json.Unmarshal(bytes, j)
 }
 
 func (j JSONMap) String() string {

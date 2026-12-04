@@ -513,3 +513,113 @@ func nis2RowToReport(row *models.NIS2Report) (nis2.Report, error) {
 func (r *NIS2Repository) ToDomain(row *models.NIS2Report) (nis2.Report, error) {
 	return nis2RowToReport(row)
 }
+
+// UpsertDraftPayload stores or updates a draft (non-binding) template payload
+// for a report+stage. The payload must already be validated by the caller.
+// Updates overwrite the working draft but preserve created_at/created_by and
+// record an audit event; the row is never deleted.
+func (r *NIS2Repository) UpsertDraftPayload(ctx context.Context, orgID, reportID uuid.UUID, stage, version string, payload map[string]any, actor string, now time.Time) (*models.NIS2DraftTemplatePayload, error) {
+	if orgID == uuid.Nil || reportID == uuid.Nil {
+		return nil, fmt.Errorf("nis2: org_id and report_id are required")
+	}
+	if stage == "" || version == "" {
+		return nil, fmt.Errorf("nis2: draft payload stage and version are required")
+	}
+	if actor == "" {
+		return nil, fmt.Errorf("nis2: draft payload actor is required")
+	}
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	if payload == nil {
+		payload = map[string]any{}
+	}
+
+	var out models.NIS2DraftTemplatePayload
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// Ensure report exists in org.
+		var rep models.NIS2Report
+		if err := tx.Select("id", "state").Where("id = ? AND org_id = ?", reportID, orgID).First(&rep).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrNIS2ReportNotFound
+			}
+			return err
+		}
+
+		var existing models.NIS2DraftTemplatePayload
+		err := tx.Where("org_id = ? AND report_id = ? AND stage = ?", orgID, reportID, stage).First(&existing).Error
+		switch {
+		case errors.Is(err, gorm.ErrRecordNotFound):
+			row := models.NIS2DraftTemplatePayload{
+				ID:          uuid.New(),
+				OrgID:       orgID,
+				ReportID:    reportID,
+				Stage:       stage,
+				Version:     version,
+				Payload:     models.JSONMap(payload),
+				Draft:       true,
+				DraftStatus: "draft_extracted_non_binding",
+				CreatedBy:   actor,
+				UpdatedBy:   actor,
+				CreatedAt:   now,
+				UpdatedAt:   now,
+			}
+			if err := tx.Create(&row).Error; err != nil {
+				return err
+			}
+			out = row
+			return r.appendEvents(tx, orgID, reportID, []nis2.Decision{{
+				At:     now,
+				From:   nis2.State(rep.State),
+				To:     nis2.State(rep.State),
+				Actor:  actor,
+				Reason: fmt.Sprintf("draft template payload stored (%s, %s)", stage, version),
+			}})
+		case err != nil:
+			return err
+		default:
+			res := tx.Model(&models.NIS2DraftTemplatePayload{}).
+				Where("id = ? AND org_id = ?", existing.ID, orgID).
+				Updates(map[string]any{
+					"version":      version,
+					"payload":      models.JSONMap(payload),
+					"draft":        true,
+					"draft_status": "draft_extracted_non_binding",
+					"updated_by":   actor,
+					"updated_at":   now,
+				})
+			if res.Error != nil {
+				return res.Error
+			}
+			if err := tx.Where("id = ? AND org_id = ?", existing.ID, orgID).First(&out).Error; err != nil {
+				return err
+			}
+			return r.appendEvents(tx, orgID, reportID, []nis2.Decision{{
+				At:     now,
+				From:   nis2.State(rep.State),
+				To:     nis2.State(rep.State),
+				Actor:  actor,
+				Reason: fmt.Sprintf("draft template payload updated (%s, %s)", stage, version),
+			}})
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// GetDraftPayload returns the draft (non-binding) template payload for a report+stage.
+func (r *NIS2Repository) GetDraftPayload(ctx context.Context, orgID, reportID uuid.UUID, stage string) (*models.NIS2DraftTemplatePayload, error) {
+	var row models.NIS2DraftTemplatePayload
+	err := r.db.WithContext(ctx).
+		Where("org_id = ? AND report_id = ? AND stage = ?", orgID, reportID, stage).
+		First(&row).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, fmt.Errorf("nis2: draft payload not found for stage %s", stage)
+		}
+		return nil, err
+	}
+	return &row, nil
+}

@@ -10,12 +10,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/vincents-ai/transparenz-server-oss/pkg/models"
 	"github.com/vincents-ai/transparenz-server-oss/pkg/regulatory/nis2"
+	"github.com/vincents-ai/transparenz-server-oss/pkg/regulatory/nis2draft"
 	"github.com/vincents-ai/transparenz-server-oss/pkg/repository"
 )
 
@@ -263,4 +265,121 @@ func (s *NIS2Service) loadDomain(ctx context.Context, orgID, reportID uuid.UUID)
 		return nis2.Report{}, err
 	}
 	return report, nil
+}
+
+// NIS2DraftPayloadInput is the operator-supplied draft template payload.
+// DRAFT / NON-BINDING: extracted from Ares(2026)10961481 annex.
+type NIS2DraftPayloadInput struct {
+	Version string            `json:"version"`
+	Stage   string            `json:"stage"`
+	Fields  map[string]string `json:"fields"`
+	Actor   string            `json:"actor,omitempty"`
+}
+
+// UpsertDraftPayload validates and stores a draft (non-binding) template payload
+// for a report+stage. It fails closed on unknown version/stage/fields and on
+// missing confidently-required fields.
+func (s *NIS2Service) UpsertDraftPayload(ctx context.Context, orgID, reportID uuid.UUID, in NIS2DraftPayloadInput, now time.Time) (*models.NIS2DraftTemplatePayload, *nis2draft.DraftTemplatePayloadDocument, error) {
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	actor := strings.TrimSpace(in.Actor)
+	if actor == "" {
+		actor = "api"
+	}
+	// Ensure report exists / org scoped.
+	if _, err := s.repo.GetByID(ctx, orgID, reportID); err != nil {
+		if errors.Is(err, repository.ErrNIS2ReportNotFound) {
+			return nil, nil, ErrNIS2ReportNotFound
+		}
+		return nil, nil, err
+	}
+	doc, err := nis2draft.BuildDraftTemplatePayloadDocument(reportID.String(), nis2draft.DraftTemplatePayload{
+		Version: in.Version,
+		Stage:   in.Stage,
+		Fields:  in.Fields,
+	}, now)
+	if err != nil {
+		return nil, nil, err
+	}
+	payload := map[string]any{
+		"version":               doc.Version,
+		"stage":                 doc.Stage,
+		"fields":                doc.Fields,
+		"draft":                 doc.Draft,
+		"draft_status":          doc.DraftStatus,
+		"non_binding":           doc.NonBinding,
+		"binding":               doc.Binding,
+		"source_initiative":     doc.SourceInitiative,
+		"source_document":       doc.SourceDocument,
+		"source_initiative_url": doc.SourceInitiativeURL,
+		"unknown_field_policy":  doc.UnknownFieldPolicy,
+	}
+	row, err := s.repo.UpsertDraftPayload(ctx, orgID, reportID, doc.Stage, doc.Version, payload, actor, now)
+	if err != nil {
+		return nil, nil, err
+	}
+	return row, doc, nil
+}
+
+// GetDraftPayload returns a stored draft (non-binding) template payload.
+func (s *NIS2Service) GetDraftPayload(ctx context.Context, orgID, reportID uuid.UUID, stage string) (*models.NIS2DraftTemplatePayload, error) {
+	stage = strings.TrimSpace(stage)
+	switch stage {
+	case nis2draft.StageEarlyWarning, nis2draft.StageNotification, nis2draft.StageFinalReport:
+		// ok
+	case nis2draft.StageIntermediate:
+		return nil, fmt.Errorf("nis2draft: stage %q has no draft annex template (draft annex defines early_warning/notification/final_report only); fail closed", stage)
+	default:
+		return nil, fmt.Errorf("nis2draft: unknown reporting stage: %s", stage)
+	}
+	// Ensure report exists / org scoped.
+	if _, err := s.repo.GetByID(ctx, orgID, reportID); err != nil {
+		if errors.Is(err, repository.ErrNIS2ReportNotFound) {
+			return nil, ErrNIS2ReportNotFound
+		}
+		return nil, err
+	}
+	row, err := s.repo.GetDraftPayload(ctx, orgID, reportID, stage)
+	if err != nil {
+		return nil, err
+	}
+	return row, nil
+}
+
+// ExportDraftPayload renders a stored draft payload as a non-binding document.
+// It never submits anything and never claims the template is adopted/final.
+func (s *NIS2Service) ExportDraftPayload(ctx context.Context, orgID, reportID uuid.UUID, stage string, now time.Time) (*nis2draft.DraftTemplatePayloadDocument, error) {
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	row, err := s.GetDraftPayload(ctx, orgID, reportID, stage)
+	if err != nil {
+		return nil, err
+	}
+	// Revalidate stored payload before export (fail closed if corrupted/legacy).
+	fields := map[string]string{}
+	if raw, ok := row.Payload["fields"].(map[string]any); ok {
+		for k, v := range raw {
+			if sv, ok := v.(string); ok {
+				fields[k] = sv
+			} else {
+				return nil, fmt.Errorf("nis2draft: stored field %s has non-string value", k)
+			}
+		}
+	} else if raw2, ok := row.Payload["fields"].(map[string]string); ok {
+		fields = raw2
+	} else {
+		// allow payload that is itself the fields map? no - be strict
+		return nil, fmt.Errorf("nis2draft: stored draft payload is missing fields map")
+	}
+	doc, err := nis2draft.BuildDraftTemplatePayloadDocument(reportID.String(), nis2draft.DraftTemplatePayload{
+		Version: row.Version,
+		Stage:   row.Stage,
+		Fields:  fields,
+	}, now)
+	if err != nil {
+		return nil, err
+	}
+	return doc, nil
 }

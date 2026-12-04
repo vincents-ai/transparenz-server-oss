@@ -233,6 +233,21 @@ func SetupTestDB(t *testing.T, tables ...string) *gorm.DB {
 			created_at datetime DEFAULT CURRENT_TIMESTAMP,
 			UNIQUE(report_id, stage)
 		)`,
+		"nis2_report_draft_payloads": `CREATE TABLE IF NOT EXISTS "compliance"."nis2_report_draft_payloads" (
+			id text PRIMARY KEY,
+			org_id text NOT NULL,
+			report_id text NOT NULL,
+			stage text NOT NULL,
+			version text NOT NULL,
+			payload text NOT NULL DEFAULT '{}',
+			draft integer NOT NULL DEFAULT 1,
+			draft_status text NOT NULL DEFAULT 'draft_extracted_non_binding',
+			created_by text NOT NULL DEFAULT '',
+			updated_by text NOT NULL DEFAULT '',
+			created_at datetime DEFAULT CURRENT_TIMESTAMP,
+			updated_at datetime DEFAULT CURRENT_TIMESTAMP,
+			UNIQUE(report_id, stage)
+		)`,
 	}
 
 	if len(tables) == 0 {
