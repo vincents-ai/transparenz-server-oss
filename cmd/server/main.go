@@ -79,6 +79,7 @@ func runServer() {
 	disclosureRepo := repository.NewVulnerabilityDisclosureRepository(db)
 	enisaSubRepo := repository.NewEnisaSubmissionRepository(db)
 	grcRepo := repository.NewGRCMappingRepository(db)
+	nis2Repo := repository.NewNIS2Repository(db)
 
 	// Jobs
 	jobQueue := jobs.NewJobQueue(db, logger, 5*time.Second)
@@ -107,6 +108,7 @@ func runServer() {
 
 	vexService := services.NewVEXService(vexStmtRepo, vexPubRepo, vulnFeedRepo, vulnRepo, db, logger, csafGenerator, enisaService)
 	disclosureService := services.NewDisclosureService(disclosureRepo)
+	nis2Service := services.NewNIS2Service(nis2Repo)
 
 	slaCalculator := services.NewSlaCalculator(vulnRepo, slaRepo, orgRepo, enisaService, db, logger, 0).
 		WithEnisaSubmissionRepository(enisaSubRepo)
@@ -138,6 +140,7 @@ func runServer() {
 	vexHandler := rest.NewVEXHandler(vexService, vexStmtRepo, logger)
 	auditHandler := rest.NewAuditHandler(signingService)
 	exportHandler := rest.NewExportHandler(eventRepo, orgRepo, sbomRepo, grcRepo)
+	nis2Handler := rest.NewNIS2Handler(nis2Service, logger)
 
 	// Router
 	gin.SetMode(gin.ReleaseMode)
@@ -236,6 +239,17 @@ func runServer() {
 		api.POST("/enisa/submit", func(c *gin.Context) {
 			apiPkg.Forbidden(c, "ENISA submission requires the commercial edition of transparenz-server")
 		})
+
+		// NIS2 Art. 23 report lifecycle (minimal internal wiring).
+		// Lifecycle only: no final reporting-template / national-annex fields.
+		api.POST("/nis2/reports", nis2Handler.CreateReport)
+		api.GET("/nis2/reports", nis2Handler.ListReports)
+		api.GET("/nis2/reports/:id", nis2Handler.GetReport)
+		api.POST("/nis2/reports/:id/transition", nis2Handler.TransitionReport)
+		api.POST("/nis2/reports/:id/awareness", nis2Handler.SetAwareness)
+		api.POST("/nis2/reports/:id/submissions", nis2Handler.RecordSubmission)
+		api.POST("/nis2/reports/:id/submissions/:stage/ack", nis2Handler.AcknowledgeSubmission)
+		api.POST("/nis2/reports/:id/submissions/:stage/triage", nis2Handler.TriageSubmission)
 
 		api.GET("/alerts/stream", alertHandler.StreamAlerts)
 

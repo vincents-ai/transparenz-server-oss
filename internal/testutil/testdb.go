@@ -182,6 +182,57 @@ func SetupTestDB(t *testing.T, tables ...string) *gorm.DB {
 			match_confidence text DEFAULT '', feed_source text DEFAULT '',
 			matched_at datetime DEFAULT CURRENT_TIMESTAMP
 		)`,
+		"nis2_reports": `CREATE TABLE IF NOT EXISTS "compliance"."nis2_reports" (
+			id text PRIMARY KEY,
+			org_id text NOT NULL,
+			provider_id text NOT NULL DEFAULT '',
+			state text NOT NULL DEFAULT 'DETECTED',
+			policy_version text NOT NULL DEFAULT 'art23-default',
+			awareness_at datetime,
+			awareness_source text,
+			awareness_evidence text NOT NULL DEFAULT '',
+			awareness_reasoning text NOT NULL DEFAULT '',
+			awareness_recorded_at datetime,
+			awareness_recorded_by text NOT NULL DEFAULT '',
+			detected_at datetime,
+			title text NOT NULL DEFAULT '',
+			description text NOT NULL DEFAULT '',
+			national_csirt text NOT NULL DEFAULT '',
+			incident_category text NOT NULL DEFAULT '',
+			significant_incident integer,
+			disposition_reason text NOT NULL DEFAULT '',
+			duplicate_of text,
+			created_at datetime DEFAULT CURRENT_TIMESTAMP,
+			updated_at datetime DEFAULT CURRENT_TIMESTAMP
+		)`,
+		"nis2_report_events": `CREATE TABLE IF NOT EXISTS "compliance"."nis2_report_events" (
+			id text PRIMARY KEY,
+			org_id text NOT NULL,
+			report_id text NOT NULL,
+			from_state text NOT NULL DEFAULT '',
+			to_state text NOT NULL,
+			actor text NOT NULL,
+			reason text NOT NULL DEFAULT '',
+			evidence text,
+			occurred_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP
+		)`,
+		"nis2_submissions": `CREATE TABLE IF NOT EXISTS "compliance"."nis2_submissions" (
+			id text PRIMARY KEY,
+			org_id text NOT NULL,
+			report_id text NOT NULL,
+			stage text NOT NULL,
+			submitted_at datetime NOT NULL,
+			case_reference text NOT NULL DEFAULT '',
+			package_digest text NOT NULL DEFAULT '',
+			submitted_by text NOT NULL DEFAULT '',
+			via text NOT NULL DEFAULT '',
+			acknowledged_at datetime,
+			acknowledged_by text NOT NULL DEFAULT '',
+			triaged_at datetime,
+			triaged_by text NOT NULL DEFAULT '',
+			created_at datetime DEFAULT CURRENT_TIMESTAMP,
+			UNIQUE(report_id, stage)
+		)`,
 	}
 
 	if len(tables) == 0 {
