@@ -437,6 +437,20 @@ func BuildDefaultRegistry(retrievedAt time.Time) (*Registry, *SchemaRegistry, er
 	}
 	srpGlossaryV17Page.AttachArtifact(SRPGlossaryV17PageArtifact())
 
+	// SRP platform v1.5 upgrade notice (2026-12-01), retained as provenance. The
+	// ENISA SRP page announced the platform upgrade and noted docs were being
+	// updated; the AR manual page label showed v1.5 while linking to the retained
+	// v1.4 PDF URL. This is evidence-only (no schema/field meaning).
+	srpPlatformV15 := Source{
+		Authority:       AuthorityENISAOperationalGuidance,
+		Document:        srpPlatformDocument,
+		Version:         srpPlatformV15Version,
+		ArtifactDerived: ArtifactRetained,
+		PublicationDate: srpPlatformV15Published,
+		EffectiveFrom:   srpPlatformV15Published,
+	}
+	srpPlatformV15.AttachArtifact(SRPPlatformV15ProvenanceArtifact())
+
 	// The v1.6 glossary is the first source in this registry whose hash is
 	// computed from retained text rather than from a label. That is the whole
 	// difference between a source that can be audited and one that can only be
@@ -459,6 +473,7 @@ func BuildDefaultRegistry(retrievedAt time.Time) (*Registry, *SchemaRegistry, er
 		srpARManual,
 		srpARManualV14,
 		srpGlossaryV17Page,
+		srpPlatformV15,
 		srpGlossaryV16,
 		srpGlossaryV17,
 	} {

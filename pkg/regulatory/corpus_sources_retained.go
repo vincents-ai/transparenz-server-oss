@@ -97,6 +97,17 @@ var srpARManualV14Retained []byte
 //go:embed ENISA_SRP_GLOSSARY_v1.7_2026-11-27.html
 var srpGlossaryV17PageRetained []byte
 
+// ENISA SRP platform v1.5 upgrade notice (2026-12-01), retained as a
+// provenance/observation note.
+//
+// This is evidence of an observed platform-page/manual-page status change, not a
+// schema transcription and not a manual PDF. The AR manual page stated "v1.5"
+// while linking to the already-retained v1.4 PDF URL; we record the ambiguity
+// rather than claiming a new manual version was published as a new PDF.
+//
+//go:embed ENISA_SRP_PLATFORM_V1_5_2026-12-01_PROVENANCE.txt
+var srpPlatformV15Provenance []byte
+
 const (
 	// commissionGuidanceDocument is the title the Commission publishes. It is a
 	// guidance document on the CRA as a whole; the Article 14 reporting material
@@ -136,6 +147,10 @@ const (
 	srpGlossaryPageDocument = "ENISA SRP Glossary web page"
 	srpGlossaryV17Version   = "1.7"
 	srpGlossaryPageURL      = "https://www.enisa.europa.eu/topics/product-security/single-reporting-platform-srp/cra-srp-glossary2"
+
+	srpPlatformDocument   = "ENISA CRA Single Reporting Platform (SRP) platform"
+	srpPlatformV15Version = "v1.5-2026-12-01-upgrade-notice"
+	srpPlatformPageURL    = "https://www.enisa.europa.eu/topics/product-security/vulnerability-services/eu-incident-response-and-cyber-crisis-management/single-reporting-platform-srp"
 )
 
 var (
@@ -181,6 +196,12 @@ var (
 	srpGlossaryV17Published = time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC)
 	// srpGlossaryV17Retrieved is when these bytes were fetched.
 	srpGlossaryV17Retrieved = time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
+
+	// srpPlatformV15Published is the platform upgrade date stated on the ENISA
+	// SRP page ("On 01 December 2026, the CRA SRP was upgraded to version 1.5").
+	srpPlatformV15Published = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	// srpPlatformV15Observed is when this provenance/observation note was recorded.
+	srpPlatformV15Observed = time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)
 )
 
 // CommissionGuidanceArtifact returns the retained guidance as evidence.
@@ -250,15 +271,27 @@ func SRPGlossaryV17PageArtifact() SourceArtifact {
 	)
 }
 
+// SRPPlatformV15ProvenanceArtifact returns the retained provenance/observation
+// note for the ENISA SRP platform v1.5 upgrade notice (2026-12-01). The retained
+// bytes are a provenance note, not a schema/manual transcription, and carry no
+// reporting-field meaning.
+func SRPPlatformV15ProvenanceArtifact() SourceArtifact {
+	return NewSourceArtifact(
+		srpPlatformDocument, srpPlatformV15Version, srpPlatformPageURL,
+		srpPlatformV15Observed, srpPlatformV15Provenance, "",
+	)
+}
+
 // CRAGuidanceText and SRPFAQ*Text expose retained bytes so tests can check
 // what the product says about them.
 func CRAGuidanceText() []byte { return commissionGuidanceRetained }
 func CommissionGuidanceOJC20266013ProvenanceText() []byte {
 	return commissionGuidanceOJC20266013Provenance
 }
-func SRPFAQ20261015Text() []byte     { return srpFAQ20261015Retained }
-func SRPFAQ20261117Text() []byte     { return srpFAQ20261117Retained }
-func SRPFAQText() []byte             { return srpFAQ20261117Retained }
-func SRPARUserManualText() []byte    { return srpARManualRetained }
-func SRPARUserManualV14Text() []byte { return srpARManualV14Retained }
-func SRPGlossaryV17PageText() []byte { return srpGlossaryV17PageRetained }
+func SRPFAQ20261015Text() []byte           { return srpFAQ20261015Retained }
+func SRPFAQ20261117Text() []byte           { return srpFAQ20261117Retained }
+func SRPFAQText() []byte                   { return srpFAQ20261117Retained }
+func SRPARUserManualText() []byte          { return srpARManualRetained }
+func SRPARUserManualV14Text() []byte       { return srpARManualV14Retained }
+func SRPGlossaryV17PageText() []byte       { return srpGlossaryV17PageRetained }
+func SRPPlatformV15ProvenanceText() []byte { return srpPlatformV15Provenance }

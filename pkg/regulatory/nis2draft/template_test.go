@@ -108,3 +108,59 @@ func TestDraftJSONFixture_RoundTrip(t *testing.T) {
 		t.Fatalf("fixture drift\n got: %s\nwant: %s", string(gb), string(wb))
 	}
 }
+
+func TestDraftAnnexCatalog_ContainsExtractedFields(t *testing.T) {
+	all := DraftAnnexCatalogV0()
+	if len(all) != 33 {
+		t.Fatalf("expected 33 extracted fields (A.1-A.26,B.1-B.2,C.1-C.5), got %d", len(all))
+	}
+	seen := map[string]AnnexFieldSpec{}
+	for _, f := range all {
+		seen[f.Code] = f
+	}
+	for _, code := range []string{"A.1", "A.13", "A.20", "B.1", "B.2", "C.1", "C.5"} {
+		if _, ok := seen[code]; !ok {
+			t.Fatalf("missing catalog field %s", code)
+		}
+	}
+	if !seen["A.13"].MandatoryEarlyWarning {
+		t.Fatalf("A.13 should be mandatory for early warning per extracted annex")
+	}
+	if seen["A.13"].Notes == "" {
+		t.Fatalf("A.13 should note awareness semantics")
+	}
+	ew := CatalogFieldsForStage(StageEarlyWarning)
+	if len(ew) != 26 {
+		t.Fatalf("early warning should include A.1-A.26 (26 fields), got %d", len(ew))
+	}
+	n := CatalogFieldsForStage(StageNotification)
+	if len(n) != 28 {
+		t.Fatalf("notification should include A.1-A.26+B.1-B.2 (28 fields), got %d", len(n))
+	}
+	fr := CatalogFieldsForStage(StageFinalReport)
+	if len(fr) != 33 {
+		t.Fatalf("final report should include A.1-A.26+B.1-B.2+C.1-C.5 (33 fields), got %d", len(fr))
+	}
+	// No intermediate template in draft annex: catalog has no intermediate-only stage.
+	inter := CatalogFieldsForStage(StageIntermediate)
+	if len(inter) != 0 {
+		t.Fatalf("draft annex has no intermediate template; got %d fields", len(inter))
+	}
+}
+
+func TestIntermediateDraft_ReportsNoTemplateGap(t *testing.T) {
+	in := sampleIncident()
+	got, err := BuildDraft(StageIntermediate, in, time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatalf("BuildDraft: %v", err)
+	}
+	found := false
+	for _, s := range got.UnknownAnnexFields {
+		if s == "DRAFT-EXTRACTED: no intermediate/progress report template present in draft annex (only early warning/notification/final report); confirm on adoption" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected intermediate no-template gap to be reported, got %#v", got.UnknownAnnexFields)
+	}
+}

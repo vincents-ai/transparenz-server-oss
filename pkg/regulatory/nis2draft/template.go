@@ -10,11 +10,12 @@ import (
 // implementing act on common NIS2 incident reporting templates (Have Your Say
 // initiative 19595, feedback 2026-11-24 to 2026-12-22, planned Q4 2026).
 //
-// The draft annex/template fields were not available for machine extraction in
-// the environment that produced this scaffold (SPA-only access on 2026-12-04).
-// Therefore this package exposes confirmed Art. 23 concepts and explicit
-// UnknownAnnexFields placeholders. It MUST NOT be treated as a complete or
-// adopted template.
+// The draft annex/template fields were extracted from the published draft annex
+// PDF on 2026-12-04 (Ares(2026)10961481, documentId 090166e537694454,
+// sha256 3a387c43ed3836eda25d9ce34408a3d33183e90c4ad56cae337b1ecbe74dfac2).
+// Extraction is for engineering planning only; the act is NOT adopted and fields
+// MUST be re-verified against the Official Journal annex before any "supported"
+// claim.
 //
 // Do not couple this package to CRA SRP schema/corpus code.
 
@@ -82,6 +83,19 @@ type Field struct {
 	Notes     string `json:"notes,omitempty"`
 }
 
+// AnnexFieldSpec captures a draft-extracted annex field (Annex I/II).
+// It is metadata only: not a binding schema and not a complete validation model.
+type AnnexFieldSpec struct {
+	Code                  string   `json:"code"`
+	Label                 string   `json:"label"`
+	Stages                []string `json:"stages"` // early_warning, notification, final_report
+	MandatoryEarlyWarning bool     `json:"mandatory_early_warning"`
+	MandatoryNotification bool     `json:"mandatory_notification"`
+	MandatoryFinalReport  bool     `json:"mandatory_final_report"`
+	Type                  string   `json:"type"`
+	Notes                 string   `json:"notes,omitempty"`
+}
+
 // ReportDraft is a non-binding template export scaffold.
 type ReportDraft struct {
 	Version             string    `json:"version"`
@@ -94,38 +108,94 @@ type ReportDraft struct {
 	SourceInitiativeURL string    `json:"source_initiative_url"`
 }
 
-// UnknownAnnexFieldsV0 lists template areas that must be verified against the
-// draft/adopted annex. This list is intentionally explicit and non-exhaustive.
+// DraftAnnexCatalogV0 returns the draft annex field catalog extracted from
+// Ares(2026)10961481 annex PDF (documentId 090166e537694454, sha256
+// 3a387c43ed3836eda25d9ce34408a3d33183e90c4ad56cae337b1ecbe74dfac2).
+// DRAFT/NON-BINDING: re-verify against the adopted Official Journal annex.
+func DraftAnnexCatalogV0() []AnnexFieldSpec {
+	return []AnnexFieldSpec{
+		{Code: "A.1", Label: "Notification type", Stages: []string{StageEarlyWarning, StageNotification, StageFinalReport}, MandatoryEarlyWarning: true, MandatoryNotification: true, MandatoryFinalReport: true, Type: "choice", Notes: "early warning / incident report / final report"},
+		{Code: "A.2", Label: "Incident reference code provided by the competent authority", Stages: []string{StageEarlyWarning, StageNotification, StageFinalReport}, MandatoryEarlyWarning: false, MandatoryNotification: true, MandatoryFinalReport: true, Type: "alphanumeric", Notes: "notification: Yes, where available"},
+		{Code: "A.3", Label: "Reporting date and time", Stages: []string{StageEarlyWarning, StageNotification, StageFinalReport}, MandatoryEarlyWarning: true, MandatoryNotification: true, MandatoryFinalReport: true, Type: "datetime", Notes: "YYYY-MM-DDThh:mmZ; auto-filled"},
+		{Code: "A.4", Label: "Incident reference code assigned by the affected entity", Stages: []string{StageEarlyWarning, StageNotification, StageFinalReport}, Type: "alphanumeric"},
+		{Code: "A.5", Label: "Name of the entity affected", Stages: []string{StageEarlyWarning, StageNotification, StageFinalReport}, MandatoryEarlyWarning: true, Type: "alphanumeric"},
+		{Code: "A.6", Label: "Entity type", Stages: []string{StageEarlyWarning, StageNotification, StageFinalReport}, MandatoryEarlyWarning: true, Type: "choice", Notes: "essential / important"},
+		{Code: "A.7", Label: "Primary contact person’s name and surname", Stages: []string{StageEarlyWarning, StageNotification, StageFinalReport}, MandatoryEarlyWarning: true, Type: "alphanumeric"},
+		{Code: "A.8", Label: "Primary contact person’s email", Stages: []string{StageEarlyWarning, StageNotification, StageFinalReport}, MandatoryEarlyWarning: true, Type: "alphanumeric"},
+		{Code: "A.9", Label: "Primary contact person’s telephone", Stages: []string{StageEarlyWarning, StageNotification, StageFinalReport}, MandatoryEarlyWarning: true, Type: "alphanumeric", Notes: "international prefix"},
+		{Code: "A.10", Label: "Second contact person’s name and surname", Stages: []string{StageEarlyWarning, StageNotification, StageFinalReport}, Type: "alphanumeric"},
+		{Code: "A.11", Label: "Second contact person’s email", Stages: []string{StageEarlyWarning, StageNotification, StageFinalReport}, Type: "alphanumeric"},
+		{Code: "A.12", Label: "Second contact person’s telephone", Stages: []string{StageEarlyWarning, StageNotification, StageFinalReport}, Type: "alphanumeric"},
+		{Code: "A.13", Label: "Date and time at which the incident was detected", Stages: []string{StageEarlyWarning, StageNotification, StageFinalReport}, MandatoryEarlyWarning: true, Type: "datetime", Notes: "Annex II description: became aware of the significant incident (awareness semantics)"},
+		{Code: "A.14", Label: "Date and time at which the incident occurred", Stages: []string{StageEarlyWarning, StageNotification, StageFinalReport}, MandatoryFinalReport: true, Type: "datetime"},
+		{Code: "A.15", Label: "Description of the incident", Stages: []string{StageEarlyWarning, StageNotification, StageFinalReport}, MandatoryEarlyWarning: true, MandatoryFinalReport: true, Type: "alphanumeric"},
+		{Code: "A.16", Label: "Criteria that make the incident significant", Stages: []string{StageEarlyWarning, StageNotification, StageFinalReport}, MandatoryFinalReport: true, Type: "choice-multiple", Notes: "includes None/Other; significance criteria list in Annex II"},
+		{Code: "A.17", Label: "Sectors impacted", Stages: []string{StageEarlyWarning, StageNotification, StageFinalReport}, MandatoryEarlyWarning: true, Type: "choice-multiple"},
+		{Code: "A.18", Label: "Cross-border impact", Stages: []string{StageEarlyWarning, StageNotification, StageFinalReport}, MandatoryEarlyWarning: true, Type: "choice", Notes: "Yes >=2 MS / Yes 1 MS / No / Uncertain"},
+		{Code: "A.19", Label: "Cross-border impact - countries", Stages: []string{StageEarlyWarning, StageNotification, StageFinalReport}, MandatoryEarlyWarning: true, MandatoryNotification: true, MandatoryFinalReport: true, Type: "choice-multiple", Notes: "conditional if A.18 is Yes"},
+		{Code: "A.20", Label: "Incident caused by unlawful or malicious acts", Stages: []string{StageEarlyWarning, StageNotification, StageFinalReport}, MandatoryEarlyWarning: true, Type: "choice", Notes: "Yes / No / Uncertain"},
+		{Code: "A.21", Label: "Support from national CSIRT required", Stages: []string{StageEarlyWarning, StageNotification, StageFinalReport}, Type: "choice", Notes: "Yes / No"},
+		{Code: "A.22", Label: "Description of support required", Stages: []string{StageEarlyWarning, StageNotification, StageFinalReport}, Type: "alphanumeric", Notes: "conditional on A.21=Yes"},
+		{Code: "A.23", Label: "Other national CSIRT or third country agency involvement", Stages: []string{StageEarlyWarning, StageNotification, StageFinalReport}, Type: "choice"},
+		{Code: "A.24", Label: "Other national CSIRT or third country agency involvement - countries", Stages: []string{StageEarlyWarning, StageNotification, StageFinalReport}, MandatoryEarlyWarning: true, MandatoryNotification: true, MandatoryFinalReport: true, Type: "choice-multiple", Notes: "conditional on A.23"},
+		{Code: "A.25", Label: "Significant incident reclassification", Stages: []string{StageEarlyWarning, StageNotification, StageFinalReport}, MandatoryNotification: true, Type: "choice", Notes: "notification: Yes if applicable"},
+		{Code: "A.26", Label: "European Business Wallet details of the affected entity", Stages: []string{StageEarlyWarning, StageNotification, StageFinalReport}, Type: "choice", Notes: "Yes / Not applicable"},
+		{Code: "B.1", Label: "Observed and expected severity and impact of the incident", Stages: []string{StageNotification, StageFinalReport}, MandatoryNotification: true, MandatoryFinalReport: true, Type: "alphanumeric"},
+		{Code: "B.2", Label: "Indicators of Compromise for this incident are available", Stages: []string{StageNotification, StageFinalReport}, MandatoryNotification: true, Type: "choice", Notes: "Yes / No / Not applicable for this incident"},
+		{Code: "C.1", Label: "Indication of the primary root cause category", Stages: []string{StageFinalReport}, MandatoryFinalReport: true, Type: "choice"},
+		{Code: "C.2", Label: "Indication of the primary root cause sub-category", Stages: []string{StageFinalReport}, MandatoryFinalReport: true, Type: "choice", Notes: "taxonomy linked to C.1"},
+		{Code: "C.3", Label: "Date and time at which the incident was resolved", Stages: []string{StageFinalReport}, MandatoryFinalReport: true, Type: "datetime", Notes: "Annex II shows YYYY-MM-DD Thh:mm:ss"},
+		{Code: "C.4", Label: "Description of any mitigation measures taken or planned to be taken to recover from the incident and prevent its re-occurrence", Stages: []string{StageFinalReport}, MandatoryFinalReport: true, Type: "alphanumeric"},
+		{Code: "C.5", Label: "Exploited vulnerability, where applicable", Stages: []string{StageFinalReport}, Type: "alphanumeric", Notes: "EUVD/CVE ID or description; N/A if not cyber-related"},
+	}
+}
+
+// CatalogFieldsForStage returns draft annex fields applicable to a stage.
+func CatalogFieldsForStage(stage string) []AnnexFieldSpec {
+	all := DraftAnnexCatalogV0()
+	out := make([]AnnexFieldSpec, 0, len(all))
+	for _, f := range all {
+		for _, s := range f.Stages {
+			if s == stage {
+				out = append(out, f)
+				break
+			}
+		}
+	}
+	return out
+}
+
+// UnknownAnnexFieldsV0 lists template areas not yet modeled/mapped in this
+// codebase. The draft annex field names are now extracted (see
+// DraftAnnexCatalogV0); this list tracks remaining modeling/mapping gaps.
 func UnknownAnnexFieldsV0(stage string) []string {
 	common := []string{
-		"DRAFT-UNVERIFIED: affected entity legal identity/contact/sector/NIS2 entity type fields",
-		"DRAFT-UNVERIFIED: Member State/competent authority/CSIRT routing fields",
-		"DRAFT-UNVERIFIED: cross-border impact structured fields",
-		"DRAFT-UNVERIFIED: suspected unlawful/malicious act classification fields",
+		"DRAFT-EXTRACTED: A.1-A.12,A.16-A.26 entity/contact/classification/routing fields not yet modeled in IncidentInput (verify adopted annex)",
+		"DRAFT-EXTRACTED: cross-border/impact fields (A.18,A.19,B.1) require structured model, not free-text only",
+		"DRAFT-EXTRACTED: unlawful/malicious classification (A.20) not yet modeled",
 	}
 	switch stage {
 	case StageEarlyWarning:
 		return append(common,
-			"DRAFT-UNVERIFIED: early warning summary fields required by annex",
-			"DRAFT-UNVERIFIED: initial service impact indicators required by annex",
+			"DRAFT-EXTRACTED: early warning mandatory set (A.1,A.3,A.5-A.9,A.13,A.15,A.17,A.18,A.20 + conditional A.19/A.24) not fully mapped",
+			"DRAFT-EXTRACTED: A.13 uses awareness semantics in Annex II description; keep AwarenessAt as clock anchor and map explicitly",
 		)
 	case StageNotification:
 		return append(common,
-			"DRAFT-UNVERIFIED: severity/impact assessment structure (users/recipients/services/duration)",
-			"DRAFT-UNVERIFIED: indicators of compromise format/list fields",
-			"DRAFT-UNVERIFIED: update-to-early-warning linkage fields",
+			"DRAFT-EXTRACTED: notification mandatory/conditional set (A.1,A.2 where available,A.3,A.19,A.24,A.25 if applicable,B.1,B.2) not fully mapped",
+			"DRAFT-EXTRACTED: IoC availability (B.2) and impact assessment (B.1) require structured capture",
+			"DRAFT-EXTRACTED: no separate intermediate/progress template found in draft annex; Art.23(5)/(7) handling remains a gap",
 		)
 	case StageIntermediate:
 		return append(common,
-			"DRAFT-UNVERIFIED: intermediate/progress report status fields",
-			"DRAFT-UNVERIFIED: CSIRT request reference fields",
+			"DRAFT-EXTRACTED: no intermediate/progress report template present in draft annex (only early warning/notification/final report); confirm on adoption",
+			"DRAFT-EXTRACTED: CSIRT-requested progress update content not modeled",
 		)
 	case StageFinalReport:
 		return append(common,
-			"DRAFT-UNVERIFIED: detailed incident description structure",
-			"DRAFT-UNVERIFIED: threat type/root cause taxonomy fields",
-			"DRAFT-UNVERIFIED: mitigation measures (ongoing/applied) fields",
-			"DRAFT-UNVERIFIED: cross-border impact final assessment fields",
+			"DRAFT-EXTRACTED: final report mandatory set (A.1-A.3,A.14-A.16,A.19,A.24,B.1,C.1-C.4) not fully mapped",
+			"DRAFT-EXTRACTED: root cause taxonomy (C.1/C.2), resolution time (C.3), mitigation (C.4), exploited vulnerability (C.5) not modeled",
+			"DRAFT-EXTRACTED: B.2 mandatory flag differs by stage in Annex II (notification=yes, final=no) - verify on adoption",
 		)
 	default:
 		return common

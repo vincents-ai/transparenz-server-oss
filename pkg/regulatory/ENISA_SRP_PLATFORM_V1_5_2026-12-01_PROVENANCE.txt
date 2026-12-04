@@ -1,0 +1,18 @@
+ENISA CRA Single Reporting Platform (SRP) platform v1.5 upgrade notice - provenance record
+Observed: 2026-12-04 (weekly regulatory watch)
+
+Source page (observed):
+- https://www.enisa.europa.eu/topics/product-security/vulnerability-services/eu-incident-response-and-cyber-crisis-management/single-reporting-platform-srp
+  Observed text: "On 01 December 2026, the CRA SRP was upgraded to version 1.5. The documentation available on this site is currently being updated to reflect the changes. Please check the date of release for the most current version; the most accurate remains always the FAQ and the AR User Manual."
+
+Related AR User Manual page (observed):
+- https://www.enisa.europa.eu/topics/product-security/vulnerability-services/eu-incident-response-and-cyber-crisis-management/single-reporting-platform-srp/cra-srp-ar-user-manual
+  Observed page label: "Last updated: 01 December 2026 - version 1.5"
+  Observed download link on page: https://www.enisa.europa.eu/sites/default/files/2026-11/SRP%20-%20User%20Manual%20-%20ARs%20v1.4.pdf
+  Observed ambiguity: page states v1.5 (01 Dec 2026) while the linked/downloaded PDF filename/URL is the retained AR User Manual v1.4 (November 2026) artifact. No new manual PDF artifact was retained on this run because the linked PDF URL matches the already-retained v1.4 artifact.
+
+Other SRP artifacts checked (no change observed on 2026-12-04):
+- FAQ page "Updated: 17 November 2026" (matches retained ENISA_SRP_FAQ_2026-11-17.html): https://www.enisa.europa.eu/topics/product-security/vulnerability-services/eu-incident-response-and-cyber-crisis-management/single-reporting-platform-srp/frequently-asked-questions
+- Glossary page "Version 1.7. Last update: 27 November 2026" (matches retained v1.7 artifacts): https://www.enisa.europa.eu/topics/product-security/single-reporting-platform-srp/cra-srp-glossary2
+
+Interpretation limit: this is a provenance/observation note only. It records the platform upgrade notice and label/URL ambiguity; it does not assert SRP glossary schema changes, reporting-field changes, or manual content changes beyond the observed page text/link.

@@ -1,132 +1,155 @@
 # NIS2 Incident Reporting Template Mapping (Draft Implementing Act)
 
-**Status:** Non-binding engineering mapping / adapter plan (DRAFT)
-**Date:** 2026-12-04
+**Status:** Non-binding engineering mapping / adapter plan (DRAFT — extracted from draft annex, not adopted)
+**Date:** 2026-12-04 (follow-up extraction)
 **Task:** `ca77aa30-e910-4108-893e-1bfc213fa200` (WP3, parent `6d06a983-7c26-4c8a-89b6-55093988aa0d`)
 **Audience:** Transparenz engineers implementing NIS2 Art. 23 reporting and template export
 
 ## Caveats (read first)
 
 - This document is **not legal guidance** and **not a conformity assessment**.
-- The Commission draft implementing act referenced below is a **draft**. Its annex/template fields are **not final** until adopted and published in the Official Journal. Do not treat this mapping as a complete or authoritative field list.
-- The Have Your Say page is a JavaScript SPA; automated fetch from the implementation environment on 2026-12-04 returned only the SPA shell (no annex/template JSON/PDF content extracted). The draft annex/template PDFs linked on the page were **not** parsed in this pass. Every field marked `DRAFT-UNVERIFIED` must be confirmed against the annex PDFs before implementation.
-- This mapping **must not** be used to modify CRA SRP schema/corpus files (`pkg/regulatory/*SRP*`, `*CRA*` corpus/schema). NIS2 incident templates and CRA Art. 14 SRP are different reporting regimes.
+- The Commission draft implementing act referenced below is a **draft**. The annex/template fields were **extracted from the draft annex PDF** on 2026-12-04 for engineering planning, but they are **not final** until adopted and published in the Official Journal. Do not treat this mapping as a complete or authoritative field list.
+- The Have Your Say page is a JavaScript SPA, but the BRP API endpoint (`brpapi/groupInitiatives/19595?language=EN`) returned attachment metadata and the annex PDF was downloaded via the public download endpoint. Extraction was performed with `pdftotext` (poppler-utils) on the downloaded PDF; field catalog below reflects that text extraction and should be re-verified against the adopted/published annex.
 - NIS2 reporting is filed through the relevant CSIRT/competent authority / national single entry point channel as required by Member State implementation. Do not describe submission as going "to ENISA".
+- This mapping **must not** be used to modify CRA SRP schema/corpus files (`pkg/regulatory/*SRP*`, `*CRA*` corpus/schema). NIS2 incident templates and CRA Art. 14 SRP are different reporting regimes.
 
-## Source
+## Source (verified download evidence)
 
 | Item | Value |
 |---|---|
 | Commission initiative | Cybersecurity - common incident reporting templates under the NIS2 Directive |
 | Have Your Say initiative ID | 19595 |
 | URL | https://ec.europa.eu/info/law/better-regulation/have-your-say/initiatives/19595-Cybersecurity-common-incident-reporting-templates-under-the-NIS2-Directive_en |
-| Feedback window (task-provided) | 2026-11-24 to 2026-12-22 |
+| BRP API metadata | https://ec.europa.eu/info/law/better-regulation/brpapi/groupInitiatives/19595?language=EN |
+| Feedback window (task-provided / API) | 2026-11-24 to 2026-12-22 (endDate 2026/12/22 23:59:59 in API) |
 | Planned adoption (task-provided) | Q4 2026 |
-| Legal basis | Directive (EU) 2022/2555 (NIS2), Art. 23 (reporting obligations) and implementing-act empowerment for common reporting templates (confirm exact empowerment/article reference against the draft text) |
-| Access note | SPA shell only retrieved 2026-12-04; annex PDFs not parsed. |
+| Legal basis (draft text) | Commission Implementing Regulation laying down rules for the application of Directive (EU) 2022/2555 (NIS2) further specifying the type of information, the format and the procedure of a notification submitted pursuant to Article 23(1) of that Directive |
+| Draft act attachment | documentId `090166e537694453`, Ares(2026)10961481, `PART-2026-1063608V3.pdf`, 5 pages, 392816 bytes, sha256 `bb347148da928c97901bbfa3c51e5a6ee8c9447d9a5765a2dd8d01310fcd0a60` |
+| Draft annex attachment | documentId `090166e537694454`, Ares(2026)10961481, `PART-2026-1063609V3.pdf`, 11 pages, 692934 bytes, sha256 `3a387c43ed3836eda25d9ce34408a3d33183e90c4ad56cae337b1ecbe74dfac2` |
+| Download endpoint used | `https://ec.europa.eu/info/law/better-regulation/api/download/{documentId}` (public) |
+| Extraction method | `pdftotext -layout` (poppler-utils) on 2026-12-04; text saved to `/tmp/opencode/nis2/annex.txt` during extraction |
 
 ## Confirmed baseline: NIS2 Art. 23 (Directive)
 
-The existing Transparenz NIS2 engine (`transparenz-server/internal/nis2/`) already models the Art. 23 timeline and awareness anchor. The draft templates will likely structure the information required by Art. 23 into common fields. The mapping below separates **confirmed directive obligations** from **draft-template unknowns**.
+The existing Transparenz NIS2 engine (`transparenz-server/internal/nis2/`) already models the Art. 23 timeline and awareness anchor. The draft templates structure the information required by Art. 23 into common fields.
 
-| Stage | Directive anchor (confirm exact text) | Existing Transparenz model | Deadline source |
+| Stage | Directive anchor (confirm exact adopted text) | Existing Transparenz model | Deadline source |
 |---|---|---|---|
 | Early warning | Art. 23(1): within 24h of becoming aware; indicate suspected unlawful/malicious acts and cross-border impact (confirm exact wording). | `IncidentDeadline.Stage=early_warning`, `Incident.AwarenessAt` anchor, `PolicyProfile.EarlyWarningWindow=24h`. | `internal/nis2/policy.go`, `calculator.go` |
 | Early warning update / CSIRT request | Art. 23(2): CSIRT may request initial assessment (impact, technical characteristics). | No explicit "update requested" field; `Incident.CsirtReference` stores case id. | Gap (adapter field). |
 | Incident notification | Art. 23(4): within 72h of awareness; update early warning info, initial severity/impact assessment, indicators of compromise where available (confirm exact subparagraphs). | `IncidentDeadline.Stage=notification`, `PolicyProfile.NotificationWindow=72h` (24h for trust service provider Art. 23(3)). | `internal/nis2/policy.go` |
-| Intermediate report | Art. 23(5)/(7): relevant status updates/progress reports on CSIRT request or when ongoing at final report time (confirm). | No explicit intermediate-report stage. | Gap (adapter stage). |
+| Intermediate/progress report | Art. 23(5)/(7): relevant status updates/progress reports on CSIRT request or when ongoing at final report time (confirm). | No explicit intermediate-report stage. | Gap. **No separate intermediate template in draft annex (only 3 parts).** |
 | Final report | Art. 23(6): within 1 month of notification submission (calendar month); detailed description, type of threat/root cause, ongoing/applied mitigation, cross-border impact (confirm exact subparagraphs). | `IncidentDeadline.Stage=final_report`, anchored to `Incident.NotifiedAt`, `FinalReportMonths=1` calendar month. | `internal/nis2/calculator.go` |
 
-## Existing field mapping (confirmed model -> reporting concepts)
+## Draft annex structure (extracted)
 
-| Reporting concept (Art. 23 / expected template concept) | Existing field | Status | Notes |
+Annex I defines **three** templates (no separate intermediate/progress template):
+
+| Annex I part | Template | Fields (extracted) |
+|---|---|---|
+| Part 1 | Significant incident early warning template | A.1-A.26 |
+| Part 2 | Significant incident notification template | A.1-A.26, B.1-B.2 |
+| Part 3 | Significant incident final report template | A.1-A.26, B.1-B.2, C.1-C.5 |
+
+Annex II provides the data glossary/instructions with mandatory-per-stage, field type, and allowed values. Key observations:
+- `A.1 Notification type` choices: `early warning`, `incident report`, `final report` (no `intermediate`).
+- `A.13` is labeled "Date and time at which the incident was detected" but described as "Date and time at which the entity became aware of the significant incident" — this matches Art.23 awareness anchor semantics (confirm in adopted text). Our model must keep `AwarenessAt` as the clock anchor; do not confuse with internal detection/logging time.
+- `A.16` includes "None" and "Other (specify)" plus significance criteria (users affected, duration, geographic spread, financial loss, etc.).
+- `A.18` includes `Uncertain`; `A.20` includes `Uncertain`.
+- `B.2` is mandatory for notification but "No" for final report in Annex II table (extracted); verify in adopted text.
+- `C.1/C.2` provide a root-cause taxonomy (cyber attacks / system failures / human error / third-party / physical-environmental, with subcategories).
+- `C.5` asks for exploited vulnerability ID (EUVD ID or CVE ID) or description; `N/A` if not cyber-related.
+- `A.26` European Business Wallet details is present in draft (future-facing); not modeled.
+
+## Extracted field catalog (draft, non-binding)
+
+Legend: **EW**=Early warning, **N**=Incident notification, **F**=Final report. Mandatory flags are from Annex II extraction (`Yes`/`No`/`Yes, where available`/`Yes, if visible/applicable`).
+
+| Code | Field name (draft) | EW | N | F | Type / notes (extracted) |
+|---|---|---:|---:|---:|---|
+| A.1 | Notification type | Yes | Yes | Yes | Choice: early warning / incident report / final report |
+| A.2 | Incident reference code provided by the competent authority | No | Yes, where available | Yes | Alphanumeric |
+| A.3 | Reporting date and time | Yes | Yes | Yes | YYYY-MM-DDThh:mmZ (auto-filled) |
+| A.4 | Incident reference code assigned by the affected entity | No | No | No | Alphanumeric |
+| A.5 | Name of the entity affected | Yes | No | No | Alphanumeric |
+| A.6 | Entity type | Yes | No | No | Choice: essential / important |
+| A.7 | Primary contact person’s name and surname | Yes | No | No | Alphanumeric |
+| A.8 | Primary contact person’s email | Yes | No | No | Alphanumeric |
+| A.9 | Primary contact person’s telephone | Yes | No | No | Alphanumeric (international prefix) |
+| A.10 | Second contact person’s name and surname | No | No | No | Alphanumeric |
+| A.11 | Second contact person’s email | No | No | No | Alphanumeric |
+| A.12 | Second contact person’s telephone | No | No | No | Alphanumeric |
+| A.13 | Date and time at which the incident was detected | Yes | No | No | YYYY-MM-DDThh:mmZ; description = "became aware of the significant incident" (awareness semantics) |
+| A.14 | Date and time at which the incident occurred | No | No | Yes | YYYY-MM-DDThh:mmZ |
+| A.15 | Description of the incident | Yes | No | Yes | Alphanumeric; Annex II asks for causes/impacts/systems/third-party impacts; evolves over reports |
+| A.16 | Criteria that make the incident significant | No | No | Yes | Choice (multiple): users affected, % users, duration, geographical spread, direct financial loss, material/non-material/reputational damage, trade secrets exfiltration, death/health risk, unauthorised access, None, Other |
+| A.17 | Sectors impacted | Yes | No | No | Choice (multiple): NIS2 sectors + Other (specify) |
+| A.18 | Cross-border impact | Yes | No | No | Choice: Yes affects >=2 MS / Yes affects 1 MS / No / Uncertain |
+| A.19 | Cross-border impact - countries | Yes if visible | Yes if visible | Yes if visible | Choice (multiple): Member State/EFTA country names (conditionally visible) |
+| A.20 | Incident caused by unlawful or malicious acts | Yes | No | No | Choice: Yes / No / Uncertain |
+| A.21 | Support from national CSIRT required | No | No | No | Choice: Yes / No |
+| A.22 | Description of support required | No | No | No | Alphanumeric, conditional on A.21=Yes |
+| A.23 | Other national CSIRT or third country agency involvement | No | No | No | Choice: No / Yes notified / Yes notified and actively providing assistance |
+| A.24 | Other national CSIRT or third country agency involvement - countries | Yes if visible | Yes if visible | Yes if visible | Choice (multiple) country names, conditional on A.23 |
+| A.25 | Significant incident reclassification | No | Yes if applicable | No | Choice: Yes / Not applicable for this incident |
+| A.26 | European Business Wallet details of the affected entity | No | No | No | Choice: Yes / Not applicable (draft includes EBW reference) |
+| B.1 | Observed and expected severity and impact of the incident | No | Yes | Yes | Alphanumeric; assess impact on services, sector/nationally, upstream/downstream suppliers, same group |
+| B.2 | Indicators of Compromise for this incident are available | No | Yes | No | Choice: Yes / No / Not applicable for this incident; IoC categories listed in Annex II |
+| C.1 | Indication of the primary root cause category | No | No | Yes | Choice: cyber attacks / system failures and software bugs / human error and operational mistakes / third-party, service provider, supply chain and utility issues / physical and environmental issues |
+| C.2 | Indication of the primary root cause sub-category | No | No | Yes | Choice (single) detailed taxonomy linked to C.1 (see Annex II) |
+| C.3 | Date and time at which the incident was resolved | No | No | Yes | YYYY-MM-DDThh:mm:ss (note seconds in Annex II text) |
+| C.4 | Description of any mitigation measures taken or planned to be taken to recover from the incident and prevent its re-occurrence | No | No | Yes | Alphanumeric |
+| C.5 | Exploited vulnerability, where applicable | No | No | No | Alphanumeric; EUVD/CVE ID or description; `N/A` if not cyber-related |
+
+## Existing field mapping (confirmed model -> draft template fields)
+
+| Draft field | Existing Transparenz field | Status | Notes |
 |---|---|---|---|
-| Incident identifier | `Incident.ID` (UUID) | Present | Internal; template may require authority/case reference too. |
-| Affected entity / organisation | `Incident.OrgID` | Present | Tenant scope; template will likely need legal entity name, contact, sector, NIS2 entity type - not in NIS2 model. |
-| Incident title/summary | `Incident.Title` | Present | May map to short description/summary field. |
-| Incident description | `Incident.Description` | Present | Free text; template may require structured description. |
-| Incident category | `Incident.Category` (`breach/outage/supply_chain/other`) | Present (internal taxonomy) | Draft template taxonomy is unknown; adapter must map explicitly. |
-| Severity | `Incident.Severity` | Present (internal) | NIS2 "significant incident"/severity criteria are legal; do not infer from CVSS. |
-| Entity class / NIS2 role | `Incident.EntityClass` | Present (partial) | Used for policy selection (`trust_service_provider`); template may require essential/important/entity subtype. |
-| Policy version | `Incident.PolicyVersion` | Present | Good for auditability; include in export metadata. |
-| Awareness timestamp (clock anchor) | `Incident.AwarenessAt` | Present | Required for deadline correctness; maps to awareness/detection concept depending on template definition. |
-| Awareness source | `Incident.AwarenessSource` | Present | Useful evidence field. |
-| Awareness evidence | `Incident.AwarenessEvidence` | Present | Durable artefact reference. |
-| Awareness recorded metadata | `AwarenessRecordedAt/By/Reasoning` | Present | Audit trail; not necessarily template fields. |
-| Detection/record creation time | `Incident.DetectedAt` | Present | Must not be used as Art. 23 clock anchor (already enforced). |
-| Notification submission time | `Incident.NotifiedAt` | Present | Anchors final report. |
-| CSIRT/authority case reference | `Incident.CsirtReference` | Present | Template may require per-stage references. |
-| Stage deadlines/status | `IncidentDeadline.*` | Present | Internal tracking; export should include deadline evidence but template may have own status fields. |
-| Delivery bookkeeping | `IncidentDeadline.DeliveryStatus/Attempts/*` | Present | Internal; not regulatory template fields. |
-| Suspected unlawful/malicious acts | — | Missing / DRAFT-UNVERIFIED | Art. 23(1) concept; template field name/shape unknown. |
-| Cross-border impact | — | Missing / DRAFT-UNVERIFIED | Art. 23 concept; template field name/shape unknown. |
-| Affected services/users/recipients impact | — | Missing / DRAFT-UNVERIFIED | Art. 23(4) concept; structured counts/categories unknown. |
-| Indicators of compromise | — | Missing / DRAFT-UNVERIFIED | Art. 23(4) concept; format unknown (STIX? free text? list?). |
-| Type of threat / root cause | — | Missing / DRAFT-UNVERIFIED | Art. 23(6) concept. |
-| Mitigation measures (ongoing/applied) | — | Missing / DRAFT-UNVERIFIED | Art. 23(6) concept. |
-| Intermediate/progress report content | — | Missing / DRAFT-UNVERIFIED | Stage exists in law; no model stage. |
+| A.1 Notification type | (stage argument) | Derived | Map stage -> early warning/incident report/final report. |
+| A.2 Competent authority incident reference | `Incident.CsirtReference` | Partial | We store one CSIRT reference; template distinguishes authority-assigned ref (A.2) from entity ref (A.4). Split/model explicitly. |
+| A.3 Reporting date and time | — | Missing | Set at export/submission time; not stored as per-stage report timestamp. |
+| A.4 Entity incident reference | — | Missing | Could use internal UUID but annex expects entity-assigned ref; add explicit field. |
+| A.5 Name of entity affected | — | Missing | Org legal name/contact not in NIS2 incident model. |
+| A.6 Entity type (essential/important) | `Incident.EntityClass` | Partial | Internal values (`essential`, `trust_service_provider`) do not map 1:1 to essential/important; needs explicit mapping. |
+| A.7-A.12 Contact persons | — | Missing | No contact model. |
+| A.13 Date/time incident detected (awareness semantics) | `Incident.AwarenessAt` | Present (semantic care) | Annex II description says "became aware of the significant incident" — aligns with awareness anchor. Keep `DetectedAt` separate/internal. |
+| A.14 Date/time incident occurred | — | Missing | Add occurred_at; distinct from awareness/detected. |
+| A.15 Description | `Incident.Description` | Present (partial) | Free text exists; Annex II expects evolving structured content. |
+| A.16 Significance criteria | — | Missing | Must not infer from CVSS; capture explicit criteria. |
+| A.17 Sectors impacted | — | Missing | Multi-select NIS2 sector taxonomy. |
+| A.18/A.19 Cross-border impact | — | Missing | Structured boolean/enum + country list. |
+| A.20 Unlawful/malicious acts | — | Missing | Yes/No/Uncertain. |
+| A.21/A.22 CSIRT support requested | — | Missing | Add support request + description. |
+| A.23/A.24 Other CSIRT/third country involvement | — | Missing | Structured involvement + countries. |
+| A.25 Reclassification | — | Missing | Significant -> non-significant flag. |
+| A.26 European Business Wallet | — | Missing | Future-facing; low priority but present in draft. |
+| B.1 Observed/expected severity and impact | — | Missing | Structured impact narrative (services/sector/suppliers/group). |
+| B.2 Indicators of compromise available | — | Missing | Yes/No/Not applicable; IoC material handled separately. |
+| C.1/C.2 Root cause category/subcategory | — | Missing | Taxonomy from Annex II. |
+| C.3 Incident resolved time | — | Missing | Distinct from closed_at. |
+| C.4 Mitigation measures | — | Missing | Free text / structured actions. |
+| C.5 Exploited vulnerability | — | Missing | EUVD/CVE ID or description; can link to existing vuln records but must be explicit. |
+| Policy/audit metadata | `Incident.PolicyVersion`, awareness audit fields, deadlines | Present (internal) | Keep in export metadata; not draft template fields. |
 
-## Draft template adapter plan
+## Adapter plan (updated)
 
-### Design goals
+1. **Keep regime separation.** NIS2 template adapters live in `pkg/regulatory/nis2draft` (or a future non-CRA package); no edits to `pkg/regulatory/*SRP*` or CRA corpus.
+2. **Versioned adapter.** Keep `v0` as extracted-draft scaffold. When act is adopted, add `v1` with adopted field catalog and legal references; do not silently mutate semantics.
+3. **Fail closed.** Export/validation fails when required confirmed fields are missing. Draft-extracted fields not yet modeled must be reported explicitly (not silently omitted).
+4. **Model gaps explicitly.** Add new incident fields only via migration with clear semantics (occurred_at, authority_ref, entity_ref, significance criteria, cross-border, unlawful/malicious, root cause, mitigation, resolved_at, IoC availability, etc.).
+5. **No ENISA submission claim.** Reporting channels are CSIRT/competent authority/national entry points.
+6. **Re-verify on adoption.** Before any "supported template" claim, diff extracted draft catalog against adopted Official Journal annex and record new hash.
 
-1. **No guessing.** Unknown annex fields are represented as explicit placeholders with `draft_unverified=true` metadata, not invented field names.
-2. **Versioned adapter.** Each draft/adopted template version gets a stable adapter ID (e.g. `nis2-incident-template-draft-2026-initiative-19595-v0`).
-3. **Fail closed.** Export/validation fails when required confirmed fields are missing; unknown draft fields are surfaced as TODOs, not silently dropped.
-4. **Regime separation.** NIS2 template adapters live separately from CRA SRP schema/corpus code. No edits to `pkg/regulatory/*SRP*` or CRA corpus.
-5. **Evidence reuse.** Reuse `pkg/regulatory/evidence` observations/bundles for underlying facts; template export is a projection.
-
-### Proposed package/scaffold
-
-Add a small non-binding scaffold in:
-
-```
-transparenz-server-oss/pkg/regulatory/nis2draft/
-  template.go        # draft adapter interfaces/types + confirmed stage constants
-  template_test.go   # fixture-based tests (no network, no annex guessing)
-  testdata/
-    early_warning.minimal.json   # minimal fixture using confirmed fields only
-```
-
-The scaffold should:
-
-- define `TemplateVersion` and `TemplateStage` constants aligned with Art. 23 stages;
-- define a `Field` struct with `ID`, `Label`, `Value`, `Source`, `Confirmed` (bool), `Notes`;
-- define `ReportDraft` containing `Version`, `Stage`, `IncidentID`, `GeneratedAt`, `Fields []Field`, `UnknownAnnexFields []string`;
-- provide `BuildEarlyWarningDraft(incident)` / `BuildNotificationDraft(...)` / `BuildFinalReportDraft(...)` that populate only confirmed/known internal fields and record all draft annex fields as `UnknownAnnexFields`;
-- include tests asserting that unknown annex fields are reported, confirmed fields are present, and no CRA SRP types are referenced.
-
-### Adapter workflow (when annex is available)
-
-1. **Obtain annex PDFs** from Have Your Say initiative 19595 and store immutable copies under a versioned source-artifact path (with SHA-256) if licensing allows; otherwise record URL + retrieval date + hash of retrieved bytes.
-2. **Extract template table** into a machine-readable field catalog (JSON/YAML) with: field id, label, stage(s), required/optional, type, allowed values, directive reference, annex reference.
-3. **Add a new adapter version** (do not mutate `v0` draft scaffold) and map each annex field to:
-   - existing model field,
-   - derived value,
-   - new model field (requires schema/migration), or
-   - operator-supplied input.
-4. **Add fixture tests** per stage using anonymized sample payloads.
-5. **Add validation** that rejects missing required annex fields and unknown enum values.
-6. **Wire export endpoint** only after adapter version is marked confirmed against adopted act.
-
-### Test scaffold plan
+## Test scaffold plan (implemented/updated)
 
 | Test | Purpose |
 |---|---|
 | `TestBuildEarlyWarningDraft_ContainsConfirmedFields` | Ensures awareness anchor, incident id, stage, version are emitted. |
-| `TestBuildDraft_ReportsUnknownAnnexFields` | Ensures scaffold is honest about unverified annex fields. |
+| `TestBuildDraft_ReportsUnknownAnnexFields` | Ensures scaffold is honest about unmodeled draft fields. |
 | `TestBuildFinalReportDraft_RequiresNotificationAnchor` | Ensures Art. 23(6) anchor rule is preserved (no notified_at => error). |
 | `TestDraftJSONFixture_RoundTrip` | Ensures fixture shape is stable and machine-readable. |
-| `TestNoCRASRPCoupling` (static/doc test optional) | Guards against accidental reuse of CRA SRP schema in NIS2 template package. |
-
-## Implementation notes / risks
-
-- **Clock anchor correctness is already good.** Keep `AwarenessAt` as Art. 23 anchor; never substitute `DetectedAt`.
-- **Trust service provider profile exists.** Adapter must carry policy version/entity class because reporting windows differ (Art. 23(3)).
-- **Cross-regime confusion risk.** CRA Art. 14 and NIS2 Art. 23 share evidence concepts but different obligations, deadlines, and recipients. Keep types/packages separate.
-- **No ENISA submission claim.** Reporting channels are CSIRT/competent authority/national entry points; ENISA SRP is CRA-specific in this codebase.
-- **Annex verification gate.** Before any "supported template" claim, record annex artifact hash and map every field.
+| `TestDraftAnnexCatalog_ContainsExtractedFields` | Ensures extracted A/B/C field catalog is present with expected stage coverage. |
 
 ## Next concrete step
 
-Fetch and hash the two draft annex/template PDFs from initiative 19595, then replace `UnknownAnnexFields` placeholders with a verified field catalog under a new adapter version.
+When the implementing act is adopted/published, fetch the Official Journal annex, hash it, diff against this extracted draft catalog, and add a `v1` adapter with verified field IDs/types/enums and per-stage fixtures.

@@ -108,12 +108,11 @@
     }
   ],
   "unknown_annex_fields": [
-    "DRAFT-UNVERIFIED: affected entity legal identity/contact/sector/NIS2 entity type fields",
-    "DRAFT-UNVERIFIED: Member State/competent authority/CSIRT routing fields",
-    "DRAFT-UNVERIFIED: cross-border impact structured fields",
-    "DRAFT-UNVERIFIED: suspected unlawful/malicious act classification fields",
-    "DRAFT-UNVERIFIED: early warning summary fields required by annex",
-    "DRAFT-UNVERIFIED: initial service impact indicators required by annex"
+    "DRAFT-EXTRACTED: A.1-A.12,A.16-A.26 entity/contact/classification/routing fields not yet modeled in IncidentInput (verify adopted annex)",
+    "DRAFT-EXTRACTED: cross-border/impact fields (A.18,A.19,B.1) require structured model, not free-text only",
+    "DRAFT-EXTRACTED: unlawful/malicious classification (A.20) not yet modeled",
+    "DRAFT-EXTRACTED: early warning mandatory set (A.1,A.3,A.5-A.9,A.13,A.15,A.17,A.18,A.20 + conditional A.19/A.24) not fully mapped",
+    "DRAFT-EXTRACTED: A.13 uses awareness semantics in Annex II description; keep AwarenessAt as clock anchor and map explicitly"
   ],
   "draft": true,
   "source_initiative_url": "https://ec.europa.eu/info/law/better-regulation/have-your-say/initiatives/19595-Cybersecurity-common-incident-reporting-templates-under-the-NIS2-Directive_en"
