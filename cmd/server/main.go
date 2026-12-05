@@ -96,8 +96,22 @@ func runServer() {
 		scanRepo, vulnRepo, vulnFeedRepo, sbomRepo,
 		jobQueue, logger, nil, scanVulnRepo,
 	)
-	vulnzMatcher := services.NewVulnzMatcher(vulnFeedRepo, logger)
-	scanWorker.SetVulnzMatcher(vulnzMatcher)
+	if cfg.VulnzDisabled {
+		logger.Info("VULNZ integration disabled (VULNZ_DISABLED=true): skipping vulnerability matcher and feed sync")
+	} else {
+		vulnzMatcher := services.NewVulnzMatcher(vulnFeedRepo, logger)
+		scanWorker.SetVulnzMatcher(vulnzMatcher)
+		logger.Info("VULNZ matcher enabled")
+
+		vulnzSyncService := services.NewVulnzSyncService(
+			vulnFeedRepo,
+			services.NewRealVulnzFeedSource(),
+			cfg.VulnzSyncInterval,
+			logger,
+		)
+		go vulnzSyncService.Start(context.Background())
+		logger.Info("VULNZ feed sync service started", zap.Duration("interval", cfg.VulnzSyncInterval))
+	}
 	go scanWorker.Start(context.Background())
 
 	// Background worker health monitoring
@@ -124,7 +138,7 @@ func runServer() {
 	scanHandler := rest.NewScanHandlerWithVulns(scanService, scanVulnRepo, logger)
 	// No telemetry service is wired in this distribution, so the handler
 	// receives nil and simply skips emitting upload events.
-	sbomHandler := rest.NewSbomHandler(sbomRepo, int64(cfg.MaxSBOMSize), nil, alertHub)
+	sbomHandler := rest.NewSbomHandler(sbomRepo, int64(cfg.MaxSBOMSize), nil, alertHub).WithOrgRepo(orgRepo)
 	vulnHandler := rest.NewVulnerabilityHandler(vulnRepo, grcRepo)
 	complianceHandler := rest.NewComplianceHandler(slaRepo, vulnRepo, eventRepo, orgRepo, grcRepo, logger)
 	orgHandler := rest.NewOrganizationHandler(orgRepo, logger)

@@ -600,3 +600,121 @@ func TestTenantIsolation(t *testing.T) {
 	router.ServeHTTP(w, req)
 	assert.Equal(t, http.StatusNotFound, w.Code)
 }
+
+func setupSbomTestDBWithOrgFK(t *testing.T) *gorm.DB {
+	t.Helper()
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	_, err = sqlDB.Exec("PRAGMA foreign_keys = ON")
+	require.NoError(t, err)
+	_, err = sqlDB.Exec("ATTACH DATABASE ':memory:' AS compliance")
+	require.NoError(t, err)
+	_, err = sqlDB.Exec("ATTACH DATABASE ':memory:' AS public")
+	require.NoError(t, err)
+	_, err = sqlDB.Exec(`CREATE TABLE IF NOT EXISTS compliance.organizations (
+		id TEXT PRIMARY KEY,
+		name TEXT NOT NULL,
+		slug TEXT NOT NULL UNIQUE,
+		enisa_submission_mode TEXT DEFAULT 'export',
+		csaf_scope TEXT DEFAULT 'per_sbom',
+		pdf_template TEXT DEFAULT 'generic',
+		sla_tracking_mode TEXT DEFAULT 'per_cve',
+		tier TEXT NOT NULL DEFAULT 'standard',
+		sla_mode TEXT NOT NULL DEFAULT 'alerts_only',
+		multi_tenant_mode TEXT DEFAULT 'shared',
+		enisa_api_endpoint TEXT,
+		csirt_endpoint TEXT,
+		enisa_api_key_encrypted TEXT,
+		nis2_member_state TEXT,
+		nis2_sector TEXT,
+		nis2_entity_class TEXT,
+		support_period_months INTEGER DEFAULT 60,
+		support_start_date DATETIME,
+		support_end_date DATETIME,
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+		updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+	)`)
+	require.NoError(t, err)
+	_, err = sqlDB.Exec(`CREATE TABLE IF NOT EXISTS compliance.sbom_uploads (
+		id TEXT PRIMARY KEY,
+		org_id TEXT NOT NULL REFERENCES organizations(id),
+		filename TEXT NOT NULL,
+		format TEXT NOT NULL,
+		size_bytes INTEGER NOT NULL,
+		sha256 TEXT NOT NULL,
+		document BLOB NOT NULL,
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+	)`)
+	require.NoError(t, err)
+	_, err = sqlDB.Exec(`CREATE TABLE IF NOT EXISTS public.sboms (
+		id TEXT PRIMARY KEY,
+		org_id TEXT NOT NULL,
+		filename TEXT NOT NULL,
+		format TEXT NOT NULL,
+		document BLOB NOT NULL,
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+	)`)
+	require.NoError(t, err)
+	return db
+}
+
+func sbomTestRouterWithOrgRepo(t *testing.T, db *gorm.DB, maxSize int64, orgID uuid.UUID, withOrgRepo bool) *gin.Engine {
+	t.Helper()
+	gin.SetMode(gin.TestMode)
+	repo := repository.NewSbomRepository(db)
+	handler := NewSbomHandler(repo, maxSize, nil, nil)
+	if withOrgRepo {
+		handler = handler.WithOrgRepo(repository.NewOrganizationRepository(db))
+	}
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Set("org_id", orgID.String())
+		c.Set("org_uuid", orgID)
+		c.Request = c.Request.WithContext(middleware.ContextWithOrgID(c.Request.Context(), orgID))
+		c.Next()
+	})
+	api := router.Group("/api/sboms")
+	api.POST("/upload", handler.Upload)
+	return router
+}
+
+func TestUpload_AutoProvisionsMissingOrg(t *testing.T) {
+	db := setupSbomTestDBWithOrgFK(t)
+	orgID := uuid.New()
+	router := sbomTestRouterWithOrgRepo(t, db, 10*1024*1024, orgID, true)
+
+	body, ct := createMultipartUpload(t, "file", "sbom.spdx", "application/json", validSPDXJSON())
+	req := httptest.NewRequest(http.MethodPost, "/api/sboms/upload", body)
+	req.Header.Set("Content-Type", ct)
+	w := httptest.NewRecorder()
+
+	router.ServeHTTP(w, req)
+	assert.Equal(t, http.StatusCreated, w.Code)
+
+	var resp UploadResponse
+	err := json.Unmarshal(w.Body.Bytes(), &resp)
+	require.NoError(t, err)
+	assert.NotEmpty(t, resp.ID)
+
+	// Org placeholder was created
+	var count int64
+	require.NoError(t, db.Table("compliance.organizations").Where("id = ?", orgID.String()).Count(&count).Error)
+	assert.Equal(t, int64(1), count)
+}
+
+func TestUpload_MissingOrgWithoutProvisionerReturnsActionableError(t *testing.T) {
+	db := setupSbomTestDBWithOrgFK(t)
+	orgID := uuid.New()
+	router := sbomTestRouterWithOrgRepo(t, db, 10*1024*1024, orgID, false)
+
+	body, ct := createMultipartUpload(t, "file", "sbom.spdx", "application/json", validSPDXJSON())
+	req := httptest.NewRequest(http.MethodPost, "/api/sboms/upload", body)
+	req.Header.Set("Content-Type", ct)
+	w := httptest.NewRecorder()
+
+	router.ServeHTTP(w, req)
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Contains(t, w.Body.String(), "organization record for the authenticated org_id does not exist")
+}

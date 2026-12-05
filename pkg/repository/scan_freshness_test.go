@@ -83,9 +83,9 @@ func TestScanFreshnessDistinguishesScannedFromUnlookedAt(t *testing.T) {
 	assert.Equal(t, "completed", byID[after.ID].LastScanStatus)
 }
 
-// With no feed at all there is nothing to be stale against, and an SBOM that has
-// been scanned is fresh by definition. Asserted so the empty case cannot silently
-// report everything as stale and send an operator chasing nothing.
+// With no feed data there has been no feed sync to scan against, so we must not
+// claim scanned_after_feed_sync. The SBOM is reported as stale/unknown freshness
+// rather than falsely "fresh".
 func TestScanFreshnessWithNoFeedData(t *testing.T) {
 	db := testutil.SetupTestDB(t, "organizations", "sbom_uploads", "scans", "vulnerability_feeds")
 	repo := NewSbomRepository(db)
@@ -107,5 +107,8 @@ func TestScanFreshnessWithNoFeedData(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, got.FeedLastSyncedAt)
 	assert.Equal(t, 1, got.Total)
-	assert.Equal(t, 0, got.Stale, "nothing to be stale against")
+	require.Len(t, got.Sboms, 1)
+	assert.False(t, got.Sboms[0].ScannedAfterFeedSync, "no feed sync occurred, so cannot claim scanned_after_feed_sync")
+	assert.True(t, got.Sboms[0].Stale, "without feed sync we cannot confirm freshness against current feed data")
+	assert.Equal(t, 1, got.Stale)
 }

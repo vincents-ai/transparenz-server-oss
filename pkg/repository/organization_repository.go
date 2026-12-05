@@ -8,11 +8,13 @@ package repository
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/vincents-ai/transparenz-server-oss/pkg/models"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 var ErrOrganizationNotFound = errors.New("organization not found")
@@ -29,6 +31,24 @@ func NewOrganizationRepository(db *gorm.DB) *OrganizationRepository {
 
 func (r *OrganizationRepository) Create(ctx context.Context, org *models.Organization) error {
 	return omittingUnsetEntityClass(r.db.WithContext(ctx), org).Create(org).Error
+}
+
+// EnsureExists creates a minimal placeholder organization if no row exists for id.
+// This prevents FK failures when a valid authenticated org has not been provisioned
+// in the local database (common in dev/test with external auth). It never overwrites
+// an existing organization.
+func (r *OrganizationRepository) EnsureExists(ctx context.Context, id uuid.UUID) error {
+	if id == uuid.Nil {
+		return errors.New("organization id is required")
+	}
+	placeholder := &models.Organization{
+		ID:   id,
+		Name: fmt.Sprintf("Auto-provisioned Org %s", id.String()[:8]),
+		Slug: fmt.Sprintf("org-%s", id.String()),
+	}
+	return omittingUnsetEntityClass(r.db.WithContext(ctx), placeholder).
+		Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "id"}}, DoNothing: true}).
+		Create(placeholder).Error
 }
 
 // omittingUnsetEntityClass keeps an unclassified organisation insertable.

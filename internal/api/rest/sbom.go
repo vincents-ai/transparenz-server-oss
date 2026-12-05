@@ -45,6 +45,7 @@ func init() {
 // SbomHandler handles SBOM upload, listing, and retrieval requests.
 type SbomHandler struct {
 	sbomRepo              *repository.SbomRepository
+	orgRepo               *repository.OrganizationRepository
 	maxSize               int64
 	telemetryService      *services.TelemetryService
 	alertHub              *services.AlertHub
@@ -72,6 +73,32 @@ func NewSbomHandler(sbomRepo *repository.SbomRepository, maxSize int64, telemetr
 			return sbomRepo.InsertIntoPublic(ctx, upload)
 		},
 	}
+}
+
+// WithOrgRepo attaches an organization repository so uploads can ensure the
+// authenticated org exists before inserting SBOM rows (avoids FK failures when
+// the org was issued by an external auth provider but not yet provisioned).
+func (h *SbomHandler) WithOrgRepo(orgRepo *repository.OrganizationRepository) *SbomHandler {
+	h.orgRepo = orgRepo
+	return h
+}
+
+func isMissingOrgFK(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := err.Error()
+	if strings.Contains(msg, "sbom_uploads_org_id_fkey") {
+		return true
+	}
+	if strings.Contains(msg, "SQLSTATE 23503") && strings.Contains(msg, "org_id") {
+		return true
+	}
+	// SQLite reports a generic FK error; sbom_uploads has only the org_id FK.
+	if strings.Contains(msg, "FOREIGN KEY constraint failed") {
+		return true
+	}
+	return strings.Contains(msg, "violates foreign key constraint") && strings.Contains(msg, "org_id")
 }
 
 // UploadResponse contains the metadata of a successfully uploaded SBOM.
@@ -212,7 +239,23 @@ func (h *SbomHandler) Upload(c *gin.Context) {
 		Document:  json.RawMessage(data),
 	}
 
+	if h.orgRepo != nil {
+		if err := h.orgRepo.EnsureExists(ctx, orgUUID); err != nil {
+			api.InternalError(c, "failed to ensure organization exists for SBOM upload")
+			return
+		}
+	}
+
 	if err := h.sbomRepo.CreateUpload(ctx, orgUUID, upload); err != nil {
+		if isMissingOrgFK(err) {
+			api.RespondWithProblem(c, http.StatusUnprocessableEntity, api.ProblemDetail{
+				Type:   api.ErrTypeBase,
+				Title:  "Organization Not Provisioned",
+				Status: http.StatusUnprocessableEntity,
+				Detail: "organization record for the authenticated org_id does not exist; provision the organization and retry SBOM upload",
+			})
+			return
+		}
 		api.InternalError(c, "failed to store SBOM upload")
 		return
 	}

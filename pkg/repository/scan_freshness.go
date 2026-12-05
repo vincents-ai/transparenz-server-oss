@@ -107,11 +107,16 @@ func (r *SbomRepository) Freshness(ctx context.Context) (*ScanFreshness, error) 
 			scanned := scans[0].ScanDate
 			row.LastScannedAt = &scanned
 			row.LastScanStatus = scans[0].Status
-			row.ScannedAfterFeedSync = out.FeedLastSyncedAt == nil || !scanned.Before(*out.FeedLastSyncedAt)
+			// Only claim "scanned after feed sync" when a feed sync has actually
+			// occurred. Without feed data there is nothing to have scanned against,
+			// so reporting scanned_after_feed_sync would be misleading.
+			row.ScannedAfterFeedSync = out.FeedLastSyncedAt != nil && !scanned.Before(*out.FeedLastSyncedAt)
 		}
 
-		// Never scanned counts as stale: nothing has been looked for at all.
-		row.Stale = row.LastScannedAt == nil || !row.ScannedAfterFeedSync
+		// Stale when never scanned, when no feed sync has occurred (we cannot
+		// confirm the SBOM was checked against current feed data), or when the
+		// newest feed sync is later than the newest scan.
+		row.Stale = row.LastScannedAt == nil || out.FeedLastSyncedAt == nil || !row.ScannedAfterFeedSync
 
 		out.Sboms = append(out.Sboms, row)
 		if row.Stale {
